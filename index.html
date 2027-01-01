@@ -1,0 +1,5296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>黃昏湖畔 v0.4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2315223b'/%3E%3Cpath d='M37 13a16 16 0 1 0 13 24A12.5 12.5 0 1 1 37 13z' fill='%23f6c27b'/%3E%3Cpath d='M10 45q11-5 22 0t22 0' fill='none' stroke='%2388bce8' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M14 53q9-4 18 0t18 0' fill='none' stroke='%23f6c27b' stroke-opacity='0.72' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --font-hand: "LXGW WenKai TC", "KaiTi", "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "Noto Serif CJK TC", serif;
+    --wood-base: #6e4a2d;
+    --wood-edge: #311d0f;
+    --wood-ink: #f7e9cf;
+    --wood-sub: #dfc49a;
+    --paper: #f4ebd6;
+    --paper-warm: #ebe0c6;
+    --paper-edge: #bfa984;
+    --paper-rule: rgba(114, 144, 168, 0.25);
+    --paper-margin: rgba(194, 78, 66, 0.44);
+    --ink: #291f16;
+    --ink-soft: #5c4a38;
+    --ink-red: #a93629;
+    --ink-blue: #1f547a;
+    --tape: rgba(232, 213, 165, 0.84);
+    --tape-border: rgba(176, 152, 102, 0.55);
+    --bobber-red: #c93b2b;
+    --bobber-red-bright: #df3724;
+    --bobber-white: #f4ecd9;
+    --bobber-seam: #2b1d12;
+    --bobber-gold: #d4a24c;
+    --shadow-hard: rgba(18, 12, 8, 0.52);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #141c2c;
+    font-family: var(--font-hand);
+    color: var(--ink);
+  }
+  button {
+    font-family: inherit;
+  }
+  #canvas-wrap {
+    position: fixed;
+    inset: 0;
+    touch-action: none;
+    cursor: grab;
+  }
+  #canvas-wrap.dragging { cursor: grabbing; }
+  #canvas-wrap.pointer { cursor: pointer; }
+  #canvas-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Loading overlay — handcrafted wood sign on evening linen */
+  #loading {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: #161f30;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255, 240, 215, 0.025) 0 2px, transparent 2px 10px),
+      repeating-linear-gradient(-45deg, rgba(10, 14, 24, 0.16) 0 2px, transparent 2px 10px);
+    transition: opacity 0.8s ease;
+  }
+  #loading.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #loading .loading-card {
+    position: relative;
+    padding: 20px 30px 18px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 25px, var(--paper-rule) 25px 26px);
+    border: 1.5px solid var(--paper-edge);
+    border-radius: 3px 5px 4px 3px;
+    box-shadow: 4px 5px 0 rgba(8, 12, 20, 0.58);
+    transform: rotate(-1.2deg);
+    text-align: center;
+  }
+  #loading .loading-card::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 58px;
+    height: 16px;
+    transform: translateX(-50%) rotate(1.5deg);
+    background: var(--tape);
+    border: 1px solid var(--tape-border);
+  }
+  #loading .title {
+    font-size: 24px;
+    letter-spacing: 0.22em;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  #loading .sub {
+    margin-top: 6px;
+    font-size: 13.5px;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+  }
+
+  /* Top HUD */
+  .hud-top {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  /* Wooden Board Title Plaque (釘在木棧道上的小木牌) */
+  .brand-wrap {
+    transform: rotate(-1.3deg);
+    filter: drop-shadow(2px 3px 0 rgba(18, 11, 6, 0.68)) drop-shadow(0 5px 8px rgba(0, 0, 0, 0.32));
+  }
+  .brand {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    padding: 8px 20px 8px 19px;
+    background-color: var(--wood-base);
+    background-image:
+      repeating-linear-gradient(
+        178deg,
+        rgba(38, 22, 11, 0.22) 0 1.5px,
+        transparent 1.5px 5.5px,
+        rgba(176, 134, 92, 0.16) 5.5px 7px,
+        transparent 7px 11px
+      ),
+      repeating-linear-gradient(
+        182deg,
+        rgba(28, 16, 8, 0.15) 0 1px,
+        transparent 1px 8px
+      );
+    border: 2px solid var(--wood-edge);
+    border-radius: 4px 7px 3px 6px / 6px 3px 5px 4px;
+    clip-path: polygon(
+      0% 5%, 16% 0%, 62% 2%, 86% 0%, 100% 6%,
+      99% 58%, 100% 94%, 81% 100%, 34% 98%, 2% 96%, 0% 48%
+    );
+    box-shadow:
+      inset 0 1.5px 0 rgba(235, 198, 152, 0.28),
+      inset 0 -2px 0 rgba(26, 14, 7, 0.55);
+  }
+  .brand .nail {
+    position: absolute;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: #403730;
+    border: 1px solid #1d1713;
+    box-shadow: inset 1px 1px 0 #9f9284, 0 1px 1px rgba(0, 0, 0, 0.55);
+  }
+  .brand .nail-l { left: 7px; }
+  .brand .nail-r { right: 7px; }
+  .brand-name {
+    font-size: 17px;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+    color: var(--wood-ink);
+    text-shadow: 1px 1.5px 0 #2d1a0d;
+  }
+  .brand-ver {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--wood-sub);
+    letter-spacing: 0.04em;
+    text-shadow: 1px 1px 0 #2d1a0d;
+  }
+
+  .top-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 9px;
+  }
+
+  /* Pocket Notebook Collection Button (小筆記本/紙頁) */
+  .hud-btn {
+    pointer-events: auto;
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    padding: 7px 12px 7px 18px;
+    border-radius: 2px 5px 5px 2px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 11px, var(--paper-rule) 11px 12px);
+    border: 1.5px solid #4d3926;
+    border-left: 6px solid #7d3c2b;
+    color: var(--ink);
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transform: rotate(1.1deg);
+    box-shadow: 2px 2px 0 #d8c8a8, 3px 4px 0 rgba(20, 13, 8, 0.56);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+  }
+  .hud-btn::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 6px;
+    width: 1px;
+    background: var(--paper-margin);
+  }
+  .hud-btn:hover {
+    background-color: #faf2df;
+  }
+  .hud-btn:active {
+    transform: rotate(1.1deg) translateY(2px);
+    box-shadow: 1px 1px 0 #d8c8a8, 1px 2px 0 rgba(20, 13, 8, 0.52);
+  }
+  .hud-count {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0 2px 1px;
+    color: var(--ink-red);
+    border-bottom: 1.5px dashed rgba(169, 54, 41, 0.65);
+  }
+
+  /* Radio Station Handwritten Slip (#radio-pill — 手寫小紙條) */
+  #radio-pill {
+    position: relative;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 11px 5px 12px;
+    border-radius: 2px 3px 2px 4px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 11px, var(--paper-rule) 11px 12px);
+    border: 1px solid var(--paper-edge);
+    color: var(--ink);
+    letter-spacing: 0.04em;
+    box-shadow: 2px 3px 0 rgba(18, 12, 8, 0.45);
+    opacity: 0;
+    transform: translateY(-4px) rotate(-1.3deg);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #radio-pill::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 30px;
+    height: 10px;
+    transform: translateX(-50%) rotate(2deg);
+    background: var(--tape);
+    border: 1px solid var(--tape-border);
+  }
+  #radio-pill.visible {
+    opacity: 1;
+    transform: translateY(0) rotate(-1.3deg);
+  }
+
+  /* Whisper Paper Note Toast */
+  #whisper {
+    position: fixed;
+    top: max(64px, calc(env(safe-area-inset-top) + 52px));
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px) rotate(-0.8deg);
+    z-index: 12;
+    padding: 6px 14px;
+    border-radius: 2px 4px 3px 2px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 13px, var(--paper-rule) 13px 14px);
+    border: 1.5px solid var(--paper-edge);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 2px 3px 0 rgba(18, 12, 8, 0.48);
+    opacity: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  #whisper::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 14px;
+    width: 24px;
+    height: 10px;
+    transform: rotate(-8deg);
+    background: var(--tape);
+    border: 1px solid var(--tape-border);
+  }
+  #whisper.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) rotate(-0.8deg);
+  }
+
+  /* Taped Paper Note Hint near lower-left radio */
+  #radio-hint {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(142px, calc(env(safe-area-inset-bottom) + 132px));
+    z-index: 9;
+    padding: 7px 12px 7px 13px;
+    border-radius: 2px 3px 2px 3px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 13px, var(--paper-rule) 13px 14px);
+    border: 1px solid var(--paper-edge);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    transform: rotate(-1.7deg);
+    box-shadow: 2px 3px 0 rgba(18, 12, 8, 0.48);
+    transition: opacity 0.9s ease, transform 0.9s ease;
+  }
+  #radio-hint::before,
+  #radio-hint::after {
+    content: "";
+    position: absolute;
+    top: -6px;
+    width: 22px;
+    height: 9px;
+    background: var(--tape);
+    border: 1px solid var(--tape-border);
+  }
+  #radio-hint::before {
+    left: -5px;
+    transform: rotate(-22deg);
+  }
+  #radio-hint::after {
+    right: -5px;
+    transform: rotate(20deg);
+  }
+  #radio-hint.faded {
+    opacity: 0;
+    transform: translateY(6px) rotate(-1.7deg);
+  }
+
+  /* Main Action Dock: Fishing Line Gauge + Bobber Button */
+  .action-dock {
+    position: fixed;
+    left: 50%;
+    bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+    transform: translateX(-50%);
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    pointer-events: none;
+  }
+
+  /* Handcrafted Fishing Line Tension & Reel Knot Gauge (魚線/繩結拉力指示) */
+  #line-gauge {
+    position: relative;
+    width: 184px;
+    height: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  #line-gauge.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  #line-gauge-svg {
+    width: 184px;
+    height: 46px;
+    overflow: visible;
+    filter: drop-shadow(0 2px 2px rgba(10, 8, 6, 0.55));
+  }
+  #line-gauge.mode-charge #progress-rope-group {
+    opacity: 0;
+  }
+  #line-gauge.mode-reel #progress-rope-group {
+    opacity: 1;
+  }
+  #line-gauge.danger #line-gauge-svg {
+    animation: lineShake 0.14s linear infinite;
+  }
+  @keyframes lineShake {
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(-1.8px, 1.2px); }
+    50%  { transform: translate(1.8px, -1.2px); }
+    75%  { transform: translate(-1.2px, -1px); }
+    100% { transform: translate(1.4px, 1px); }
+  }
+
+  /* Bobber Action Button (浮標主按鈕) */
+  #action-btn {
+    --charge: 0;
+    pointer-events: auto;
+    position: relative;
+    width: 98px;
+    height: 112px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: block;
+    touch-action: none;
+    outline: none;
+  }
+  .bobber-waterline {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    width: 108px;
+    height: 22px;
+    margin-left: -54px;
+    border-radius: 50%;
+    border: 1.5px dashed rgba(244, 234, 212, 0.45);
+    pointer-events: none;
+    opacity: 0.55;
+    transform: scale(0.95);
+    transition: transform 0.14s ease, opacity 0.2s ease, border-color 0.2s ease;
+  }
+  .bobber-rig {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 82%;
+    transition: transform 0.12s ease, opacity 0.25s ease;
+  }
+  .bobber-antenna {
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    width: 5px;
+    height: 22px;
+    margin-left: -2.5px;
+    background: #2b1d12;
+    border-radius: 2px 2px 0 0;
+    z-index: 1;
+    box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.4);
+  }
+  .bobber-tip {
+    position: absolute;
+    top: -1px;
+    left: -1.5px;
+    width: 8px;
+    height: 9px;
+    background: #e65232;
+    border: 1.5px solid #2b1d12;
+    border-radius: 3px 3px 2px 2px;
+  }
+  .bobber-ring {
+    position: absolute;
+    top: -7px;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-radius: 50%;
+    border: 2px solid var(--bobber-gold);
+    background: transparent;
+    box-shadow: 0 1px 0 #2b1d12;
+  }
+  .bobber-body {
+    position: absolute;
+    top: 19px;
+    left: 3px;
+    width: 92px;
+    height: 86px;
+    border-radius: 49% 51% 48% 52% / 45% 47% 53% 55%;
+    border: 2.5px solid var(--bobber-seam);
+    overflow: hidden;
+    z-index: 2;
+    background: var(--bobber-white);
+    box-shadow:
+      inset -5px -5px 0 rgba(42, 26, 14, 0.14),
+      inset 4px 4px 0 rgba(255, 252, 244, 0.24),
+      0 5px 0 rgba(18, 11, 7, 0.5),
+      0 10px 18px rgba(0, 0, 0, 0.42);
+  }
+  .bobber-red {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 41%;
+    background-color: var(--bobber-red);
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(255, 240, 220, 0.06) 0 3px,
+      transparent 3px 9px
+    );
+    transition: background-color 0.2s ease;
+  }
+  .bobber-stripe {
+    position: absolute;
+    top: 7px;
+    left: 16%;
+    right: 16%;
+    height: 4px;
+    background: var(--bobber-white);
+    opacity: 0.85;
+    border-radius: 2px;
+  }
+  .bobber-shine {
+    position: absolute;
+    top: 15px;
+    left: 13px;
+    width: 14px;
+    height: 7px;
+    background: rgba(255, 248, 236, 0.45);
+    border-radius: 45%;
+    transform: rotate(-28deg);
+  }
+  .bobber-seam {
+    display: block;
+    width: 100%;
+    height: 4px;
+    background: var(--bobber-seam);
+    border-top: 1px solid var(--bobber-gold);
+  }
+  .bobber-white {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 55%;
+    background-color: var(--bobber-white);
+    background-image: repeating-linear-gradient(
+      180deg,
+      transparent 0 13px,
+      rgba(140, 120, 92, 0.08) 13px 14px
+    );
+  }
+  .bobber-white::after {
+    content: "";
+    position: absolute;
+    bottom: 6px;
+    left: 28%;
+    right: 28%;
+    height: 2.5px;
+    background: rgba(201, 59, 43, 0.42);
+    border-radius: 2px;
+  }
+  .bobber-keel {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    width: 10px;
+    height: 8px;
+    margin-left: -5px;
+    border: 2px solid var(--bobber-seam);
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    background: var(--bobber-gold);
+    z-index: 1;
+  }
+  #action-label {
+    position: absolute;
+    left: 7px;
+    right: 7px;
+    top: 63px;
+    z-index: 4;
+    text-align: center;
+    color: #241910;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.15;
+    pointer-events: none;
+  }
+
+  /* Bobber tactile sink & squash feedback */
+  #action-btn:active .bobber-rig {
+    transform: translateY(8px) scaleY(0.87) scaleX(1.06);
+  }
+  #action-btn:active .bobber-waterline {
+    transform: scale(1.16);
+    opacity: 0.9;
+  }
+
+  /* Charging: bobber dips deeper proportionally to --charge (0..1) */
+  #action-btn.state-charging .bobber-rig {
+    transition: transform 0.06s linear;
+    transform: translateY(calc(3px + var(--charge, 0) * 13px))
+      scaleY(calc(0.95 - var(--charge, 0) * 0.13))
+      scaleX(calc(1.03 + var(--charge, 0) * 0.08));
+  }
+  #action-btn.state-charging .bobber-waterline {
+    opacity: 0.92;
+    border-color: rgba(246, 206, 140, 0.8);
+    transform: scale(calc(0.96 + var(--charge, 0) * 0.28));
+  }
+
+  /* Casting */
+  #action-btn.state-casting .bobber-rig {
+    transform: translateY(-4px) rotate(-6deg);
+  }
+
+  /* Waiting: peaceful gentle bobbing on water */
+  #action-btn.state-waiting {
+    cursor: default;
+  }
+  #action-btn.state-waiting .bobber-rig {
+    opacity: 0.86;
+    animation: bobberFloat 2.8s ease-in-out infinite;
+  }
+  #action-btn.state-waiting:active .bobber-rig {
+    transform: none;
+  }
+  #action-btn.state-waiting #action-label {
+    color: #5c4c3b;
+  }
+  @keyframes bobberFloat {
+    0%, 100% { transform: translateY(0) rotate(-1.4deg); }
+    50% { transform: translateY(3.5px) rotate(1.4deg); }
+  }
+
+  /* Bite: frantic vertical tug + jiggle */
+  #action-btn.state-bite .bobber-rig {
+    animation: bobberBite 0.42s ease-in-out infinite;
+  }
+  #action-btn.state-bite .bobber-red {
+    background-color: var(--bobber-red-bright);
+  }
+  #action-btn.state-bite .bobber-waterline {
+    opacity: 1;
+    border-color: rgba(248, 200, 128, 0.92);
+    animation: biteRipple 0.65s ease-out infinite;
+  }
+  #action-btn.state-bite #action-label {
+    color: #a31d13;
+    font-size: 16px;
+  }
+  @keyframes bobberBite {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    25% { transform: translateY(9px) scaleY(0.9) scaleX(1.05) rotate(-5deg); }
+    55% { transform: translateY(2px) rotate(4deg); }
+    78% { transform: translateY(7px) scaleY(0.93) rotate(-3deg); }
+  }
+  @keyframes biteRipple {
+    0% { transform: scale(0.9); opacity: 0.95; }
+    100% { transform: scale(1.36); opacity: 0.15; }
+  }
+
+  /* Reeling */
+  #action-btn.state-reeling .bobber-rig {
+    transform: translateY(3px) rotate(-3.5deg);
+  }
+  #action-btn.state-reeling:active .bobber-rig {
+    transform: translateY(9px) scaleY(0.88) scaleX(1.06) rotate(-4deg);
+  }
+
+  /* Caught */
+  #action-btn.state-caught .bobber-rig {
+    transform: translateY(-2px) rotate(2.5deg);
+  }
+  #action-btn.state-caught .bobber-seam {
+    border-top-width: 2px;
+  }
+  #action-btn.state-caught #action-label {
+    color: #1f4d36;
+  }
+
+  /* Caught Fish Card (筆記本紙頁 / 拍立得感) */
+  #catch-card {
+    position: fixed;
+    top: max(68px, calc(env(safe-area-inset-top) + 56px));
+    left: 50%;
+    transform: translateX(-50%) translateY(10px) rotate(-1.3deg);
+    z-index: 16;
+    min-width: 232px;
+    max-width: min(300px, calc(100vw - 32px));
+    padding: 15px 20px 18px 26px;
+    border-radius: 3px 4px 3px 5px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 25px, var(--paper-rule) 25px 26px);
+    border: 1.5px solid var(--paper-edge);
+    box-shadow: 3px 5px 0 var(--shadow-hard), 0 12px 24px rgba(0, 0, 0, 0.42);
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  #catch-card::before,
+  #catch-card::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    width: 34px;
+    height: 13px;
+    background: var(--tape);
+    border: 1px solid var(--tape-border);
+  }
+  #catch-card::before {
+    left: -8px;
+    transform: rotate(-24deg);
+  }
+  #catch-card::after {
+    right: -8px;
+    transform: rotate(22deg);
+  }
+  #catch-card .paper-margin {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 16px;
+    width: 1.5px;
+    background: var(--paper-margin);
+    pointer-events: none;
+  }
+  #catch-card.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) rotate(-1.3deg);
+    pointer-events: auto;
+  }
+  .catch-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    padding: 1px 8px;
+    border-radius: 2px;
+    margin-bottom: 6px;
+    border: 1.5px solid #8a4b2a;
+    color: #8a4b2a;
+    background: rgba(138, 75, 42, 0.06);
+    transform: rotate(-2deg);
+  }
+  .catch-tag.rare {
+    border-color: var(--ink-blue);
+    color: var(--ink-blue);
+    background: rgba(31, 84, 122, 0.07);
+  }
+  .catch-name {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    color: var(--ink);
+    border-bottom: 1.5px dashed rgba(92, 74, 56, 0.4);
+  }
+  .catch-stats {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+  }
+  .catch-stats strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .catch-record {
+    margin-top: 7px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-red);
+    letter-spacing: 0.1em;
+  }
+  .catch-record:not(:empty)::before {
+    content: "★ ";
+  }
+
+  /* Collection Panel (筆記本攤開紙頁感：紙色、橫線、裝訂孔) */
+  #collection-panel {
+    position: fixed;
+    top: max(60px, calc(env(safe-area-inset-top) + 48px));
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 20;
+    width: min(304px, calc(100vw - 28px));
+    padding: 15px 16px 16px 36px;
+    border-radius: 3px 6px 6px 3px;
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(180deg, transparent 0 27px, var(--paper-rule) 27px 28px);
+    border: 1.5px solid #59442e;
+    border-left: 5px solid #7d3c2b;
+    box-shadow: 3px 3px 0 #dfd2b6, 4px 4px 0 #7b6346, 6px 8px 0 rgba(16, 11, 8, 0.5);
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98) rotate(0.6deg);
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  #collection-panel::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 26px;
+    width: 1.5px;
+    background: var(--paper-margin);
+    pointer-events: none;
+  }
+  #collection-panel.open {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0.6deg);
+    pointer-events: auto;
+  }
+  .col-holes {
+    position: absolute;
+    top: 16px;
+    bottom: 16px;
+    left: 7px;
+    width: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+  .col-holes span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #27211d;
+    border: 1.5px solid #9c8868;
+    box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.65);
+  }
+  .col-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 7px;
+    border-bottom: 2px double rgba(92, 74, 56, 0.45);
+  }
+  .col-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+  }
+  .col-close {
+    background: none;
+    border: 1px dashed transparent;
+    color: var(--ink-soft);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .col-close:hover {
+    color: var(--ink-red);
+    border-color: rgba(169, 54, 41, 0.35);
+  }
+  .col-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 4px;
+    border-bottom: 1px dashed rgba(92, 74, 56, 0.32);
+  }
+  .col-item:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+  }
+  .col-name {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .col-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid #4a3a2b;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .col-meta {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+  .col-num {
+    text-align: right;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-red);
+    white-space: nowrap;
+  }
+
+  /* Compact adjustments for short landscape mobile screens */
+  @media (max-height: 460px) {
+    #line-gauge { height: 40px; }
+    #line-gauge-svg { width: 164px; height: 40px; }
+    #action-btn { width: 84px; height: 96px; }
+    .bobber-body { width: 78px; height: 74px; top: 16px; left: 3px; }
+    .bobber-waterline { width: 92px; margin-left: -46px; bottom: 5px; }
+    #action-label { top: 53px; font-size: 13px; }
+    #action-btn.state-bite #action-label { font-size: 14px; }
+    #radio-hint { bottom: 96px; font-size: 11.5px; }
+    #catch-card { top: 52px; padding: 11px 16px 13px 24px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div id="loading">
+  <div class="loading-card">
+    <div class="title">黃昏湖畔</div>
+    <div class="sub">正在鋪開暮色與湖水…</div>
+  </div>
+</div>
+
+<div class="hud-top">
+  <div class="brand-wrap">
+    <div class="brand">
+      <span class="nail nail-l" aria-hidden="true"></span>
+      <span class="brand-name">黃昏湖畔</span>
+      <span class="brand-ver">v0.4</span>
+      <span class="nail nail-r" aria-hidden="true"></span>
+    </div>
+  </div>
+  <div class="top-right">
+    <button id="col-btn" class="hud-btn" type="button">
+      <span>圖鑑</span>
+      <span id="col-total" class="hud-count">0</span>
+    </button>
+    <div id="radio-pill">FM 88.5 · 輕柔鋼琴</div>
+  </div>
+</div>
+
+<div id="whisper"></div>
+<div id="radio-hint">點擊左下角收音機開啟音樂</div>
+
+<div id="catch-card">
+  <span class="paper-margin" aria-hidden="true"></span>
+  <div id="catch-tag" class="catch-tag">湖畔漁獲</div>
+  <div id="catch-name" class="catch-name">銀鱗小魚</div>
+  <div class="catch-stats">
+    <span>身長 <strong id="catch-len">18.4 cm</strong></span>
+    <span>重量 <strong id="catch-weight">112 g</strong></span>
+  </div>
+  <div id="catch-record" class="catch-record"></div>
+</div>
+
+<div id="collection-panel">
+  <div class="col-holes" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+  </div>
+  <div class="col-head">
+    <span class="col-title">湖畔魚類圖鑑</span>
+    <button id="col-close" class="col-close" type="button" aria-label="關閉">×</button>
+  </div>
+  <div id="col-list"></div>
+</div>
+
+<div class="action-dock">
+  <div id="line-gauge" aria-hidden="true">
+    <svg id="line-gauge-svg" viewBox="0 0 184 46">
+      <rect x="6" y="11" width="6" height="16" rx="1.5" fill="#7d5333" stroke="#2d1a0d" stroke-width="1.4"></rect>
+      <rect x="172" y="11" width="6" height="16" rx="1.5" fill="#7d5333" stroke="#2d1a0d" stroke-width="1.4"></rect>
+      <path id="tension-line-shadow" d="M 12 19 Q 92 27 172 19" fill="none" stroke="rgba(18,12,8,0.52)" stroke-width="4.4" stroke-linecap="round"></path>
+      <path id="tension-line-path" d="M 12 19 Q 92 27 172 19" fill="none" stroke="#efe2c4" stroke-width="2.5" stroke-linecap="round"></path>
+      <g id="tension-sparks" opacity="0">
+        <line x1="84" y1="3" x2="87" y2="9" stroke="#e84530" stroke-width="2" stroke-linecap="round"></line>
+        <line x1="92" y1="1" x2="92" y2="8" stroke="#e84530" stroke-width="2" stroke-linecap="round"></line>
+        <line x1="100" y1="3" x2="97" y2="9" stroke="#e84530" stroke-width="2" stroke-linecap="round"></line>
+      </g>
+      <g id="tension-knot" transform="translate(24, 21)">
+        <ellipse cx="0" cy="0" rx="5.5" ry="4" fill="#c9a56b" stroke="#2d1a0d" stroke-width="1.4"></ellipse>
+        <line x1="-2" y1="-3" x2="-1" y2="3" stroke="#3f2713" stroke-width="1.1"></line>
+        <line x1="1.5" y1="-3" x2="2.5" y2="3" stroke="#3f2713" stroke-width="1.1"></line>
+      </g>
+      <g id="progress-rope-group">
+        <line x1="18" y1="38" x2="166" y2="38" stroke="rgba(18,12,8,0.52)" stroke-width="5.2" stroke-linecap="round"></line>
+        <line x1="18" y1="37" x2="166" y2="37" stroke="#8c7048" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 3"></line>
+        <line id="progress-rope-fill" x1="18" y1="37" x2="18" y2="37" stroke="#edd49c" stroke-width="3.2" stroke-linecap="round"></line>
+        <g id="progress-knot" transform="translate(18, 37)">
+          <circle cx="0" cy="0" r="5" fill="#c93b2b" stroke="#2d1a0d" stroke-width="1.5"></circle>
+          <circle cx="-1.3" cy="-1.3" r="1.4" fill="#f4ecd9"></circle>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <button id="action-btn" type="button" aria-label="釣魚操作">
+    <span class="bobber-waterline" aria-hidden="true"></span>
+    <span class="bobber-rig">
+      <span class="bobber-antenna" aria-hidden="true">
+        <span class="bobber-ring"></span>
+        <span class="bobber-tip"></span>
+      </span>
+      <span class="bobber-body" aria-hidden="true">
+        <span class="bobber-red">
+          <span class="bobber-stripe"></span>
+          <span class="bobber-shine"></span>
+        </span>
+        <span class="bobber-seam"></span>
+        <span class="bobber-white"></span>
+      </span>
+      <span class="bobber-keel" aria-hidden="true"></span>
+      <span id="action-label">拋竿</span>
+    </span>
+  </button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ==========================================================================
+   1. Constants, Species & Persistent Collection
+   ========================================================================== */
+const STORAGE_KEY = 'dusk_fishing_v01_collection';
+
+const SPECIES = {
+  silver: {
+    id: 'silver',
+    name: '銀鱗小魚',
+    rare: false,
+    tag: '常見湖魚',
+    dot: '#cbd8e6',
+    lenRange: [14.0, 26.5],
+    weightRange: [65, 240]
+  },
+  nightGlow: {
+    id: 'nightGlow',
+    name: '星輝夜魚',
+    rare: true,
+    tag: '夜晚稀有',
+    dot: '#64d2ff',
+    lenRange: [28.0, 48.0],
+    weightRange: [440, 1480]
+  }
+};
+
+const STATIONS = [
+  { name: '輕柔鋼琴', freq: 'FM 88.5' },
+  { name: '懷舊老歌', freq: 'FM 94.2' },
+  { name: '夜晚爵士', freq: 'FM 102.8' }
+];
+const VOLUME_LEVELS = [
+  { label: '小', gain: 0.24, angle: -0.78 },
+  { label: '中', gain: 0.52, angle: 0.0 },
+  { label: '大', gain: 0.88, angle: 0.78 }
+];
+
+function loadCollection() {
+  const base = {
+    silver: { name: SPECIES.silver.name, count: 0, maxWeight: 0 },
+    nightGlow: { name: SPECIES.nightGlow.name, count: 0, maxWeight: 0 }
+  };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      for (const k of Object.keys(base)) {
+        if (parsed[k]) {
+          base[k].count = Number(parsed[k].count) || 0;
+          base[k].maxWeight = Number(parsed[k].maxWeight) || 0;
+        }
+      }
+    }
+  } catch (_) {}
+  return base;
+}
+
+function saveCollection(col) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(col));
+  } catch (_) {}
+}
+
+const collection = loadCollection();
+
+/* ==========================================================================
+   2. Procedural Canvas Textures
+   ========================================================================== */
+function createWoodTextures() {
+  const size = 512;
+  const colCanvas = document.createElement('canvas');
+  colCanvas.width = size;
+  colCanvas.height = size;
+  const ctx = colCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d');
+
+  ctx.fillStyle = '#5c402c';
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, size, size);
+
+  const planks = 6;
+  const plankH = size / planks;
+  for (let p = 0; p < planks; p++) {
+    const y0 = p * plankH;
+    const tone = (p % 3 - 1) * 11 + (Math.sin(p * 4.3) * 7);
+    const r = Math.round(108 + tone);
+    const g = Math.round(78 + tone * 0.72);
+    const b = Math.round(54 + tone * 0.54);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(0, y0 + 3, size, plankH - 4);
+
+    // Subtle sun-bleached edge wear along plank borders
+    const edgeGrad = ctx.createLinearGradient(0, y0 + 3, 0, y0 + plankH - 1);
+    edgeGrad.addColorStop(0, 'rgba(182, 152, 122, 0.22)');
+    edgeGrad.addColorStop(0.16, 'rgba(182, 152, 122, 0.0)');
+    edgeGrad.addColorStop(0.84, 'rgba(42, 26, 16, 0.0)');
+    edgeGrad.addColorStop(1, 'rgba(176, 148, 118, 0.18)');
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, y0 + 3, size, plankH - 4);
+
+    // Wood grain lines
+    for (let i = 0; i < 48; i++) {
+      const gy = y0 + 4 + Math.random() * (plankH - 8);
+      const dark = Math.random() > 0.44;
+      ctx.strokeStyle = dark
+        ? `rgba(36, 20, 11, ${0.14 + Math.random() * 0.18})`
+        : `rgba(164, 128, 94, ${0.09 + Math.random() * 0.14})`;
+      ctx.lineWidth = 0.8 + Math.random() * 1.9;
+      ctx.beginPath();
+      const waveAmp = 1.2 + Math.random() * 2.6;
+      const phase = Math.random() * 6.28;
+      ctx.moveTo(0, gy);
+      for (let x = 0; x <= size; x += 32) {
+        ctx.lineTo(x, gy + Math.sin(x * 0.015 + phase) * waveAmp);
+      }
+      ctx.stroke();
+
+      bctx.strokeStyle = dark ? 'rgba(42,42,42,0.28)' : 'rgba(218,218,218,0.22)';
+      bctx.lineWidth = ctx.lineWidth;
+      bctx.beginPath();
+      bctx.moveTo(0, gy);
+      for (let x = 0; x <= size; x += 32) {
+        bctx.lineTo(x, gy + Math.sin(x * 0.015 + phase) * waveAmp);
+      }
+      bctx.stroke();
+    }
+
+    // Subtle knot
+    if (p % 2 === 0) {
+      const kx = 80 + ((p * 173) % 340);
+      const ky = y0 + plankH * 0.52;
+      const kg = ctx.createRadialGradient(kx, ky, 1, kx, ky, 15);
+      kg.addColorStop(0, 'rgba(34,20,12,0.58)');
+      kg.addColorStop(0.6, 'rgba(56,36,22,0.26)');
+      kg.addColorStop(1, 'rgba(56,36,22,0)');
+      ctx.fillStyle = kg;
+      ctx.beginPath();
+      ctx.ellipse(kx, ky, 16, 7, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Scuff / edge-wear notches
+    for (let w = 0; w < 3; w++) {
+      const wx = 30 + ((p * 131 + w * 167) % 450);
+      ctx.fillStyle = 'rgba(168, 142, 114, 0.16)';
+      ctx.fillRect(wx, y0 + 3, 24 + (w * 11), 3.5);
+    }
+
+    // Plank seam
+    ctx.fillStyle = 'rgba(14, 9, 6, 0.90)';
+    ctx.fillRect(0, y0, size, 3.5);
+    bctx.fillStyle = '#101010';
+    bctx.fillRect(0, y0, size, 4);
+  }
+
+  const map = new THREE.CanvasTexture(colCanvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+
+  return { map, bumpMap };
+}
+
+function createPostWoodTextures() {
+  const w = 256, h = 512;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const bc = document.createElement('canvas');
+  bc.width = w; bc.height = h;
+  const bctx = bc.getContext('2d');
+
+  ctx.fillStyle = '#75533a';
+  ctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, w, h);
+
+  // Vertical timber grain + subtle weathering bands
+  for (let i = 0; i < 90; i++) {
+    const gx = (i / 90) * w + (Math.random() - 0.5) * 3;
+    const dark = Math.random() > 0.46;
+    ctx.strokeStyle = dark
+      ? `rgba(42, 26, 15, ${0.16 + Math.random() * 0.2})`
+      : `rgba(172, 136, 102, ${0.12 + Math.random() * 0.16})`;
+    ctx.lineWidth = 1.0 + Math.random() * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    const amp = 1.5 + Math.random() * 3.0;
+    const ph = Math.random() * 6.28;
+    for (let y = 0; y <= h; y += 32) {
+      ctx.lineTo(gx + Math.sin(y * 0.014 + ph) * amp, y);
+    }
+    ctx.stroke();
+
+    bctx.strokeStyle = dark ? 'rgba(40,40,40,0.32)' : 'rgba(215,215,215,0.24)';
+    bctx.lineWidth = ctx.lineWidth;
+    bctx.beginPath();
+    bctx.moveTo(gx, 0);
+    for (let y = 0; y <= h; y += 32) {
+      bctx.lineTo(gx + Math.sin(y * 0.014 + ph) * amp, y);
+    }
+    bctx.stroke();
+  }
+
+  // Slight darker damp patina near waterline bottom
+  const damp = ctx.createLinearGradient(0, h * 0.65, 0, h);
+  damp.addColorStop(0, 'rgba(24, 18, 12, 0)');
+  damp.addColorStop(1, 'rgba(24, 18, 12, 0.36)');
+  ctx.fillStyle = damp;
+  ctx.fillRect(0, h * 0.65, w, h * 0.35);
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(bc);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  return { map, bumpMap };
+}
+
+function createSpeakerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#cbbba0';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle woven fabric tint
+  ctx.fillStyle = 'rgba(110, 92, 70, 0.14)';
+  for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 2);
+
+  // Circular perforated holes
+  const step = 14;
+  for (let row = 0; row < 17; row++) {
+    for (let col = 0; col < 17; col++) {
+      const x = 16 + col * step + (row % 2 ? step * 0.5 : 0);
+      const y = 16 + row * step;
+      if (x > 240 || y > 240) continue;
+      ctx.fillStyle = '#241b14';
+      ctx.beginPath();
+      ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,244,226,0.35)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(x - 0.5, y - 0.5, 3.8, Math.PI * 0.9, Math.PI * 1.8);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDialTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 96;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 96);
+  grad.addColorStop(0, '#30251c');
+  grad.addColorStop(1, '#201812');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 96);
+
+  // Warm frequency scale line
+  ctx.strokeStyle = '#f2cfa0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 54);
+  ctx.lineTo(240, 54);
+  ctx.stroke();
+
+  // Ticks
+  for (let i = 0; i <= 20; i++) {
+    const x = 18 + (i / 20) * 220;
+    const major = i % 5 === 0;
+    ctx.strokeStyle = major ? '#ffe0ae' : 'rgba(242,207,160,0.52)';
+    ctx.lineWidth = major ? 2 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, 54);
+    ctx.lineTo(x, major ? 36 : 44);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#fae0b8';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  const labels = ['88', '92', '96', '100', '106'];
+  labels.forEach((lbl, idx) => {
+    const x = 18 + (idx / 4) * 220;
+    ctx.fillText(lbl, x, 28);
+  });
+  ctx.fillStyle = 'rgba(246,194,123,0.72)';
+  ctx.font = '11px sans-serif';
+  ctx.fillText('FM  STEREO  MHz', 128, 78);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGlowTexture(inner = 'rgba(255,205,120,1)', mid = 'rgba(255,148,58,0.38)', outer = 'rgba(255,120,40,0)') {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.32, mid);
+  g.addColorStop(1, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* ==========================================================================
+   3. Renderer, Scene & Responsive Camera
+   ========================================================================== */
+const wrap = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const fog = new THREE.FogExp2(0x7c5a6c, 0.0085);
+scene.fog = fog;
+
+const DEFAULT_CAM_POS = new THREE.Vector3(0.0, 1.56, -0.25);
+const CAM_BOUNDS = {
+  minYaw: -0.58,
+  maxYaw: 0.52,
+  minPitch: -0.34,
+  maxPitch: 0.04
+};
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.05, 650);
+camera.position.copy(DEFAULT_CAM_POS);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+const camState = {
+  yaw: 0.0,
+  pitch: -0.16,
+  targetYaw: 0.0,
+  targetPitch: -0.16,
+  radioCloseup: false
+};
+
+let rodRootRef = null;
+const rodRootBasePos = new THREE.Vector3(0.15, -0.30, -0.68);
+let ffUniformsRef = null;
+let splashUniformsRef = null;
+function syncResponsiveRodPose() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (aspect < 0.52) {
+    rodRootBasePos.set(0.15, -0.30, -0.68);
+  } else if (aspect < 0.72) {
+    rodRootBasePos.set(0.17, -0.29, -0.68);
+  } else if (aspect < 1.05) {
+    rodRootBasePos.set(0.22, -0.26, -0.66);
+  } else {
+    rodRootBasePos.set(0.32, -0.22, -0.66);
+  }
+  if (rodRootRef && (!window.__DF || window.__DF.state() !== 'caught')) {
+    rodRootRef.position.copy(rodRootBasePos);
+  }
+}
+
+function updateCameraProjection() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const aspect = w / Math.max(1, h);
+  camera.aspect = aspect;
+  // Adaptive vertical FOV keeps radio, lantern, rod+hand, and lake well-framed on both portrait mobile and desktop
+  if (aspect < 0.52) {
+    camera.fov = 74;
+  } else if (aspect < 0.72) {
+    camera.fov = 72;
+  } else if (aspect < 1.05) {
+    camera.fov = 62;
+  } else {
+    camera.fov = 52;
+  }
+  camera.updateProjectionMatrix();
+  const pr = Math.min(window.devicePixelRatio || 1, 1.75);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h);
+  if (ffUniformsRef) ffUniformsRef.uPixelRatio.value = pr;
+  if (splashUniformsRef) splashUniformsRef.uPixelRatio.value = pr;
+  syncResponsiveRodPose();
+}
+updateCameraProjection();
+window.addEventListener('resize', updateCameraProjection);
+
+/* ==========================================================================
+   4. Sky Dome Shader, Sun, Moon & Starfield
+   ========================================================================== */
+const skyUniforms = {
+  uTopColor: { value: new THREE.Color(0x23305c) },
+  uMidColor: { value: new THREE.Color(0x885678) },
+  uHorizonColor: { value: new THREE.Color(0xf09266) },
+  uSunDir: { value: new THREE.Vector3(-0.18, 0.09, -0.98).normalize() },
+  uSunColor: { value: new THREE.Color(0xffb468) },
+  uSunStrength: { value: 1.0 },
+  uMoonDir: { value: new THREE.Vector3(0.17, 0.21, -0.96).normalize() },
+  uMoonStrength: { value: 0.0 }
+};
+
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: skyUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  vertexShader: `
+    varying vec3 vWorldDir;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldDir = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uTopColor;
+    uniform vec3 uMidColor;
+    uniform vec3 uHorizonColor;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uSunStrength;
+    uniform vec3 uMoonDir;
+    uniform float uMoonStrength;
+    varying vec3 vWorldDir;
+
+    void main() {
+      vec3 dir = normalize(vWorldDir);
+      float h = clamp(dir.y, -0.1, 1.0);
+
+      // Smooth dusk-to-night vertical gradient
+      float tMid = smoothstep(-0.02, 0.24, h);
+      float tTop = smoothstep(0.18, 0.78, h);
+      vec3 col = mix(uHorizonColor, uMidColor, tMid);
+      col = mix(col, uTopColor, tTop);
+
+      // Subtle atmospheric band glow along horizon
+      float horizonGlow = exp(-abs(h - 0.02) * 12.0);
+      col += uHorizonColor * horizonGlow * 0.18;
+
+      // Setting sun disc + soft atmospheric bloom (skip when sun has set)
+      if (uSunStrength > 0.001) {
+        float sunCos = max(dot(dir, uSunDir), 0.0);
+        float s2 = sunCos * sunCos;
+        float s4 = s2 * s2;
+        float s8 = s4 * s4;
+        float s16 = s8 * s8;
+        float s32 = s16 * s16;
+        float sunHalo = (s8 * sunCos) * 0.55 + (s32 * s32) * 0.75;
+        float sunDisc = smoothstep(0.9982, 0.9994, sunCos) * smoothstep(-0.03, 0.03, dir.y);
+        col += uSunColor * (sunHalo * 0.65 + sunDisc * 1.9) * uSunStrength;
+      }
+
+      // Rising moon disc + cool misty halo (skip during early dusk)
+      if (uMoonStrength > 0.001) {
+        float moonCos = max(dot(dir, uMoonDir), 0.0);
+        float m2 = moonCos * moonCos;
+        float m4 = m2 * m2;
+        float m8 = m4 * m4;
+        float m16 = m8 * m8;
+        float m32 = m16 * m16;
+        float m64 = m32 * m32;
+        float m128 = m64 * m64;
+        float moonHalo = m16 * 0.28 + (m128 * m32 * m16 * m4) * 0.55;
+        float moonDisc = smoothstep(0.9989, 0.99955, moonCos) * smoothstep(0.0, 0.06, dir.y);
+        col += vec3(0.76, 0.87, 1.0) * (moonHalo + moonDisc * 1.5) * uMoonStrength;
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(360, 24, 16), skyMat);
+scene.add(skyDome);
+
+// Twinkling starfield
+const starCount = 520;
+const starPos = new Float32Array(starCount * 3);
+const starPhase = new Float32Array(starCount);
+const starSize = new Float32Array(starCount);
+for (let i = 0; i < starCount; i++) {
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(0.14 + Math.random() * 0.86);
+  const r = 320;
+  starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+  starPos[i * 3 + 1] = r * Math.cos(phi);
+  starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  starPhase[i] = Math.random() * 6.283;
+  starSize[i] = 1.6 + Math.random() * 2.6;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1));
+starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+
+const starUniforms = {
+  uTime: { value: 0 },
+  uOpacity: { value: 0 }
+};
+const starMat = new THREE.ShaderMaterial({
+  uniforms: starUniforms,
+  transparent: true,
+  depthWrite: false,
+  fog: false,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `
+    attribute float aPhase;
+    attribute float aSize;
+    uniform float uTime;
+    varying float vTwinkle;
+    void main() {
+      vTwinkle = 0.62 + 0.38 * sin(uTime * 1.45 + aPhase);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * (1.0 + 0.2 * vTwinkle);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: `
+    uniform float uOpacity;
+    varying float vTwinkle;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      float a = smoothstep(0.5, 0.06, d) * vTwinkle * uOpacity;
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(0.88, 0.93, 1.0, a);
+    }
+  `
+});
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+/* ==========================================================================
+   5. Custom Lake Water Shader & Underwater Fish Shadows
+   ========================================================================== */
+const lanternWorldPos = new THREE.Vector3(-0.58, 1.84, -3.05);
+
+const waterUniforms = {
+  uTime: { value: 0 },
+  uDeepColor: { value: new THREE.Color(0x16243d) },
+  uSkyTop: { value: new THREE.Color(0x23305c) },
+  uSkyMid: { value: new THREE.Color(0x885678) },
+  uSkyHorizon: { value: new THREE.Color(0xf09266) },
+  uSunDir: { value: new THREE.Vector3(-0.18, 0.09, -0.98).normalize() },
+  uSunColor: { value: new THREE.Color(0xffb468) },
+  uSunStrength: { value: 1.0 },
+  uMoonDir: { value: new THREE.Vector3(0.17, 0.21, -0.96).normalize() },
+  uMoonStrength: { value: 0.0 },
+  uLanternPos: { value: lanternWorldPos.clone() },
+  uLanternColor: { value: new THREE.Color(0xff9a40) },
+  uLanternStrength: { value: 0.8 },
+  uFogColor: { value: new THREE.Color(0x7c5a6c) },
+  uFogDensity: { value: 0.0085 },
+  // Packed on CPU per frame as (x, z, radius, decayedAmp) to avoid per-pixel exp/age checks
+  uRipples: {
+    value: [
+      new THREE.Vector4(0, -9, 0, 0),
+      new THREE.Vector4(0, -9, 0, 0),
+      new THREE.Vector4(0, -9, 0, 0),
+      new THREE.Vector4(0, -9, 0, 0)
+    ]
+  }
+};
+
+const rippleStates = [
+  { x: 0, z: -9, age: 99, amp: 0 },
+  { x: 0, z: -9, age: 99, amp: 0 },
+  { x: 0, z: -9, age: 99, amp: 0 },
+  { x: 0, z: -9, age: 99, amp: 0 }
+];
+
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uDeepColor;
+    uniform vec3 uSkyTop;
+    uniform vec3 uSkyMid;
+    uniform vec3 uSkyHorizon;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uSunStrength;
+    uniform vec3 uMoonDir;
+    uniform float uMoonStrength;
+    uniform vec3 uLanternPos;
+    uniform vec3 uLanternColor;
+    uniform float uLanternStrength;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform vec4 uRipples[4];
+    varying vec3 vWorldPos;
+
+    // Gentle multi-directional lake ripple normal perturbation (5 balanced octaves)
+    vec2 lakeWaveSlope(vec2 p, float t) {
+      float w1 = sin(p.x * 0.85 + p.y * 0.52 + t * 0.85);
+      float w2 = sin(p.x * -0.62 + p.y * 1.08 + t * 0.72 + 1.3);
+      float w3 = sin(p.x * 1.75 - p.y * 1.25 - t * 1.18 + 2.4);
+      float w4 = sin(p.x * -2.10 - p.y * 1.80 + t * 1.42 + 0.7);
+      float w5 = sin(p.x * 3.55 + p.y * 2.85 - t * 1.92);
+
+      return vec2(0.85, 0.52) * (w1 * 0.016)
+           + vec2(-0.62, 1.08) * (w2 * 0.014)
+           + vec2(1.75, -1.25) * (w3 * 0.009)
+           + vec2(-2.10, -1.80) * (w4 * 0.007)
+           + vec2(3.55, 2.85) * (w5 * 0.0052);
+    }
+
+    vec3 sampleSky(vec3 dir) {
+      float h = clamp(dir.y, 0.0, 1.0);
+      vec3 c = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.28, h));
+      return mix(c, uSkyTop, smoothstep(0.20, 0.80, h));
+    }
+
+    void main() {
+      vec3 toCam = cameraPosition - vWorldPos;
+      float dist = length(toCam);
+      vec3 V = toCam / max(dist, 0.0001);
+
+      // Attenuate tiny wave slope gently in far distance to avoid aliasing
+      float distFade = 1.0 / (1.0 + dist * 0.014);
+      vec2 slope = lakeWaveSlope(vWorldPos.xz, uTime) * (0.45 + 0.55 * distFade);
+
+      // Dynamic expanding circular ripples with tight radial bounds check
+      float ringHighlight = 0.0;
+      for (int i = 0; i < 4; i++) {
+        vec4 rp = uRipples[i];
+        float decAmp = rp.w;
+        if (decAmp > 0.003) {
+          vec2 d = vWorldPos.xz - rp.xy;
+          float r = length(d);
+          float dr = r - rp.z;
+          if (abs(dr) < 1.35) {
+            float k = dr * 2.1;
+            float env = exp(-k * k) * decAmp;
+            float wave = cos(dr * 14.0);
+            vec2 dir = d / max(r, 0.001);
+            slope += dir * (wave * env * 0.14);
+            ringHighlight += max(0.0, wave) * env * 0.55;
+          }
+        }
+      }
+
+      vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
+      vec3 R = reflect(-V, N);
+      R.y = max(R.y, 0.01);
+
+      // Fresnel sky reflection (avoid transcendental pow)
+      float om = 1.0 - max(dot(N, V), 0.0);
+      float om2 = om * om;
+      float fresnel = mix(0.16, 0.92, om2 * om * sqrt(max(om, 0.0)));
+      vec3 skyRefl = sampleSky(R);
+      vec3 col = mix(uDeepColor, skyRefl, fresnel);
+
+      // Sun glittering shimmer path across lake (uniform-guarded)
+      if (uSunStrength > 0.001) {
+        vec3 Hsun = normalize(uSunDir + V);
+        float sc = max(dot(N, Hsun), 0.0);
+        float s2 = sc * sc;
+        float s4 = s2 * s2;
+        float s8 = s4 * s4;
+        float s16 = s8 * s8;
+        float s32 = s16 * s16;
+        float s64 = s32 * s32;
+        float sunSpec = (s64 * s32 * s16) * 1.65 + (s16 * s4 * s2) * 0.24;
+        col += uSunColor * (sunSpec * uSunStrength);
+      }
+
+      // Moon silver shimmer path across lake (uniform-guarded)
+      if (uMoonStrength > 0.001) {
+        vec3 Hmoon = normalize(uMoonDir + V);
+        float mc = max(dot(N, Hmoon), 0.0);
+        float m2 = mc * mc;
+        float m4 = m2 * m2;
+        float m8 = m4 * m4;
+        float m16 = m8 * m8;
+        float m32 = m16 * m16;
+        float m64 = m32 * m32;
+        float m128 = m64 * m64;
+        float moonSpec = (m128 * m2) * 1.35 + (m16 * m8) * 0.18;
+        col += vec3(0.76, 0.88, 1.0) * (moonSpec * uMoonStrength);
+      }
+
+      // Warm pier lantern reflection streaks on water
+      vec3 toLantern = uLanternPos - vWorldPos;
+      float lDistSq = dot(toLantern, toLantern);
+      float lAtten = 1.0 / (1.0 + lDistSq * 0.075);
+      if (lAtten > 0.01) {
+        vec3 L = toLantern * inversesqrt(max(lDistSq, 0.0001));
+        vec3 Hlan = normalize(L + V);
+        float lc = max(dot(N, Hlan), 0.0);
+        float l2 = lc * lc;
+        float l4 = l2 * l2;
+        float l8 = l4 * l4;
+        float l32 = l8 * l8 * l8 * l8;
+        float lSpec = (l32 * l8 * l2) * 1.85 + (l8 * lc) * 0.38;
+        col += uLanternColor * (lSpec * lAtten * uLanternStrength);
+      }
+
+      // Subtle luminous crest on active ripple rings
+      col += mix(uSkyHorizon, vec3(0.85, 0.92, 1.0), 0.45) * (ringHighlight * 0.35);
+
+      // Exponential misty lake fog matching scene FogExp2
+      float fd = dist * uFogDensity;
+      float fogFactor = 1.0 - exp(-fd * fd);
+      col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+
+const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(460, 460, 1, 1), waterMat);
+waterMesh.rotation.x = -Math.PI / 2;
+waterMesh.position.set(0, 0, -140);
+scene.add(waterMesh);
+
+let rippleCursor = 0;
+function spawnRipple(x, z, strength = 1.0) {
+  const rs = rippleStates[rippleCursor];
+  rs.x = x;
+  rs.z = z;
+  rs.age = 0.0;
+  rs.amp = strength;
+  waterUniforms.uRipples.value[rippleCursor].set(x, z, 0.0, strength);
+  rippleCursor = (rippleCursor + 1) % rippleStates.length;
+}
+
+// Underwater swimming fish shadows (subtle signs of life during waiting)
+const shadowGroup = new THREE.Group();
+scene.add(shadowGroup);
+const fishShadows = [];
+function createFishShadow() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.28, 0);
+  shape.quadraticCurveTo(0.08, 0.09, -0.14, 0.03);
+  shape.lineTo(-0.28, 0.08);
+  shape.lineTo(-0.23, 0);
+  shape.lineTo(-0.28, -0.08);
+  shape.lineTo(-0.14, -0.03);
+  shape.quadraticCurveTo(0.08, -0.09, 0.28, 0);
+  const geo = new THREE.ShapeGeometry(shape);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x050c18,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = 0.015;
+  shadowGroup.add(mesh);
+  return {
+    mesh,
+    mat,
+    active: false,
+    life: 0,
+    duration: 7,
+    startX: 0,
+    startZ: -9,
+    angle: 0,
+    speed: 0.55,
+    turnRate: 0.14,
+    scale: 1.0
+  };
+}
+for (let i = 0; i < 3; i++) fishShadows.push(createFishShadow());
+
+function triggerFishShadow(centerX, centerZ) {
+  const s = fishShadows.find(f => !f.active) || fishShadows[0];
+  const side = Math.random() > 0.5 ? 1 : -1;
+  s.active = true;
+  s.life = 0;
+  s.duration = 5.5 + Math.random() * 4.5;
+  s.startX = centerX + side * (2.2 + Math.random() * 2.5);
+  s.startZ = centerZ + (Math.random() - 0.5) * 3.0;
+  s.angle = side > 0 ? Math.PI + (Math.random() - 0.5) * 0.6 : (Math.random() - 0.5) * 0.6;
+  s.speed = 0.42 + Math.random() * 0.32;
+  s.turnRate = (Math.random() - 0.5) * 0.18;
+  s.scale = 0.85 + Math.random() * 0.7;
+  s.mesh.position.set(s.startX, 0.018, s.startZ);
+  s.mesh.scale.setScalar(s.scale);
+}
+
+/* ==========================================================================
+   6. Distant Mountains, Instanced Conifer Forests, Reeds & Water Lilies
+   ========================================================================== */
+function createMountainRing(radius, baseHeight, peakHeight, seed, colorHex) {
+  const segs = 120;
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const ang = -Math.PI * 0.96 + t * Math.PI * 1.92; // surrounds lake
+    const x = Math.sin(ang) * radius;
+    const z = -Math.cos(ang) * radius - 18;
+    const ridge =
+      Math.sin(ang * 3.0 + seed) * 0.42 +
+      Math.sin(ang * 7.0 + seed * 1.7) * 0.28 +
+      Math.sin(ang * 13.0 + seed * 2.3) * 0.16 +
+      Math.cos(ang * 21.0 + seed * 0.9) * 0.09;
+    // Lower slight dip near center horizon so sun/moon sit nicely above lake gap
+    const valley = 1.0 - 0.38 * Math.exp(-Math.pow(ang * 2.4, 2.0));
+    const h = Math.max(2.0, (baseHeight + (ridge * 0.5 + 0.5) * peakHeight) * valley);
+    positions.push(x, -1.5, z);
+    positions.push(x, h, z);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    indices.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    roughness: 0.96,
+    metalness: 0.0,
+    side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  scene.add(mesh);
+  return { mesh, mat };
+}
+
+const mountainLayers = [
+  createMountainRing(195, 10, 38, 1.2, 0x26314c),
+  createMountainRing(138, 6, 26, 3.7, 0x1e2a40),
+  createMountainRing(88, 2.5, 13, 6.1, 0x182536)
+];
+
+// Instanced conifer trees along shoreline & lower hills (3-tier faceted foliage + exposed trunks + depth haze)
+function createOrganicBoughGeo(radius, height, radialSegs, yOffset, seed) {
+  const geo = new THREE.ConeGeometry(radius, height, radialSegs, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r > 0.05) {
+      const ang = Math.atan2(z, x);
+      const jitter = 1.0 + 0.14 * Math.sin(ang * 3.0 + seed) + 0.09 * Math.cos(ang * 5.0 - seed * 1.3);
+      const droop = (y < 0 ? -0.16 * (r / radius) : 0);
+      pos.setXYZ(i, x * jitter, y + droop, z * jitter);
+    }
+  }
+  geo.translate(0, yOffset, 0);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const treeCount = 260;
+const trunkGeo = new THREE.CylinderGeometry(0.14, 0.28, 2.75, 6);
+trunkGeo.translate(0, 1.35, 0);
+const foliageGeo1 = createOrganicBoughGeo(1.62, 3.1, 7, 3.15, 1.1);
+const foliageGeo2 = createOrganicBoughGeo(1.26, 2.75, 7, 4.65, 2.7);
+const foliageGeo3 = createOrganicBoughGeo(0.82, 2.25, 7, 5.95, 4.3);
+
+const trunkMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.94,
+  flatShading: true
+});
+const foliageMat1 = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.90,
+  metalness: 0.02,
+  flatShading: true
+});
+const foliageMat2 = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.86,
+  metalness: 0.02,
+  flatShading: true
+});
+const foliageMat3 = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.84,
+  metalness: 0.02,
+  flatShading: true
+});
+
+const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
+const fol1Inst = new THREE.InstancedMesh(foliageGeo1, foliageMat1, treeCount);
+const fol2Inst = new THREE.InstancedMesh(foliageGeo2, foliageMat2, treeCount);
+const fol3Inst = new THREE.InstancedMesh(foliageGeo3, foliageMat3, treeCount);
+
+const dummy = new THREE.Object3D();
+const _treeCol = new THREE.Color();
+const _hazeCol = new THREE.Color(0x3a485e);
+const _trunkBase = new THREE.Color(0x523928);
+const _folLowerA = new THREE.Color(0x1f3a36);
+const _folLowerB = new THREE.Color(0x28473b);
+const _folMidA = new THREE.Color(0x2b5046);
+const _folMidB = new THREE.Color(0x3a614c);
+const _folTopA = new THREE.Color(0x3b6557);
+const _folTopB = new THREE.Color(0x4c735a);
+
+for (let i = 0; i < treeCount; i++) {
+  // Cluster along left/right shores and distant tree line
+  let ang;
+  let dist;
+  if (i < 90) {
+    ang = -1.45 + Math.random() * 0.85; // left shore
+    dist = 24 + Math.random() * 58;
+  } else if (i < 180) {
+    ang = 0.60 + Math.random() * 0.85; // right shore
+    dist = 24 + Math.random() * 58;
+  } else {
+    ang = -0.65 + Math.random() * 1.30; // far shore
+    dist = 72 + Math.random() * 34;
+  }
+  const x = Math.sin(ang) * dist;
+  const z = -Math.cos(ang) * dist - 8;
+  const s = 0.82 + Math.random() * 1.48;
+  dummy.position.set(x, -0.15, z);
+  dummy.rotation.set(0, Math.random() * 6.28, (Math.random() - 0.5) * 0.055);
+  dummy.scale.set(s * (0.85 + Math.random() * 0.32), s * (0.9 + Math.random() * 0.25), s * (0.85 + Math.random() * 0.32));
+  dummy.updateMatrix();
+  trunkInst.setMatrixAt(i, dummy.matrix);
+  fol1Inst.setMatrixAt(i, dummy.matrix);
+  fol2Inst.setMatrixAt(i, dummy.matrix);
+  fol3Inst.setMatrixAt(i, dummy.matrix);
+
+  // Per-tree color variation + distance-layered atmospheric haze
+  const mixV = Math.random();
+  const distHaze = THREE.MathUtils.clamp((dist - 24) / 92, 0, 0.58);
+  const shadeVar = 0.84 + Math.random() * 0.34;
+
+  _treeCol.copy(_trunkBase).multiplyScalar(shadeVar).lerp(_hazeCol, distHaze * 0.65);
+  trunkInst.setColorAt(i, _treeCol);
+
+  _treeCol.copy(_folLowerA).lerp(_folLowerB, mixV).multiplyScalar(shadeVar).lerp(_hazeCol, distHaze * 0.72);
+  fol1Inst.setColorAt(i, _treeCol);
+
+  _treeCol.copy(_folMidA).lerp(_folMidB, mixV).multiplyScalar(shadeVar).lerp(_hazeCol, distHaze * 0.62);
+  fol2Inst.setColorAt(i, _treeCol);
+
+  _treeCol.copy(_folTopA).lerp(_folTopB, mixV).multiplyScalar(shadeVar).lerp(_hazeCol, distHaze * 0.52);
+  fol3Inst.setColorAt(i, _treeCol);
+}
+trunkInst.instanceColor.needsUpdate = true;
+fol1Inst.instanceColor.needsUpdate = true;
+fol2Inst.instanceColor.needsUpdate = true;
+fol3Inst.instanceColor.needsUpdate = true;
+scene.add(trunkInst, fol1Inst, fol2Inst, fol3Inst);
+
+// Reeds & cattails near pier edges and side shores
+const reedClusters = [];
+const reedMat = new THREE.MeshStandardMaterial({ color: 0x2d442b, roughness: 0.86 });
+const cattailMat = new THREE.MeshStandardMaterial({ color: 0x4b2e1e, roughness: 0.9 });
+const reedStemGeo = new THREE.CylinderGeometry(0.012, 0.024, 1.5, 5);
+reedStemGeo.translate(0, 0.75, 0);
+const cattailGeo = new THREE.CapsuleGeometry(0.028, 0.16, 4, 6);
+
+const reedSpots = [
+  [-2.6, -2.5], [-3.4, -4.1], [-2.1, -3.7], [-4.8, -6.5],
+  [2.5, -2.6], [3.3, -4.0], [4.5, -6.2], [2.2, -3.8]
+];
+for (const [rx, rz] of reedSpots) {
+  const cluster = new THREE.Group();
+  cluster.position.set(rx, -0.1, rz);
+  const stems = 7 + Math.floor(Math.random() * 5);
+  for (let s = 0; s < stems; s++) {
+    const stem = new THREE.Mesh(reedStemGeo, reedMat);
+    const hScale = 0.65 + Math.random() * 0.75;
+    stem.scale.set(1, hScale, 1);
+    stem.position.set((Math.random() - 0.5) * 0.9, 0, (Math.random() - 0.5) * 0.9);
+    stem.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * 6.28, (Math.random() - 0.5) * 0.22);
+    cluster.add(stem);
+    if (s % 3 === 0) {
+      const head = new THREE.Mesh(cattailGeo, cattailMat);
+      head.position.set(0, 1.28, 0);
+      stem.add(head);
+    }
+  }
+  scene.add(cluster);
+  reedClusters.push({ group: cluster, phase: Math.random() * 6.28 });
+}
+
+// Floating water lilies + soft blossoms
+const lilyPads = [];
+function createLilyPadGeo() {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, 0.26, 0.18, Math.PI * 2 - 0.18, false);
+  shape.lineTo(0, 0);
+  const geo = new THREE.ShapeGeometry(shape, 16);
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+const padGeo = createLilyPadGeo();
+const padMat = new THREE.MeshStandardMaterial({ color: 0x2a5436, roughness: 0.74, side: THREE.DoubleSide });
+const petalMat = new THREE.MeshStandardMaterial({ color: 0xf4d8dc, roughness: 0.55, emissive: 0x241418, emissiveIntensity: 0.25 });
+const lilySpots = [
+  [-2.3, -4.6], [-2.75, -4.95], [-1.95, -5.25], [-3.5, -5.8],
+  [2.1, -4.4], [2.55, -4.85], [1.85, -5.1], [3.2, -5.7], [-1.5, -3.5]
+];
+lilySpots.forEach(([lx, lz], idx) => {
+  const g = new THREE.Group();
+  const pad = new THREE.Mesh(padGeo, padMat);
+  const sc = 0.75 + Math.random() * 0.55;
+  pad.scale.setScalar(sc);
+  g.add(pad);
+  if (idx % 3 === 0) {
+    for (let p = 0; p < 6; p++) {
+      const pet = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.10, 4), petalMat);
+      const a = (p / 6) * Math.PI * 2;
+      pet.position.set(Math.cos(a) * 0.038, 0.035, Math.sin(a) * 0.038);
+      pet.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+      g.add(pet);
+    }
+  }
+  g.position.set(lx, 0.02, lz);
+  g.rotation.y = Math.random() * 6.28;
+  scene.add(g);
+  lilyPads.push({ group: g, baseY: 0.02, phase: Math.random() * 6.28 });
+});
+
+/* ==========================================================================
+   7. Wooden Pier, Railings & Warm Hanging Paper Lantern
+   ========================================================================== */
+const woodTex = createWoodTextures();
+const postWoodTex = createPostWoodTextures();
+
+// 3 subtle weathered plank material variants with distinct UV offsets so boards never look like one flat slab
+const plankTints = [0xe8d8c8, 0xd4beaa, 0xc3ae9c];
+const plankMats = plankTints.map((tint, idx) => {
+  const m = woodTex.map.clone();
+  m.needsUpdate = true;
+  m.offset.set(idx * 0.31, idx * 0.17);
+  m.repeat.set(1.6, 0.36);
+  const b = woodTex.bumpMap.clone();
+  b.needsUpdate = true;
+  b.offset.set(idx * 0.31, idx * 0.17);
+  b.repeat.set(1.6, 0.36);
+  return new THREE.MeshStandardMaterial({
+    map: m,
+    bumpMap: b,
+    bumpScale: 0.026,
+    color: tint,
+    roughness: 0.80 + idx * 0.04,
+    metalness: 0.04
+  });
+});
+
+const postMat = new THREE.MeshStandardMaterial({
+  map: postWoodTex.map,
+  bumpMap: postWoodTex.bumpMap,
+  bumpScale: 0.028,
+  color: 0xd2b498,
+  roughness: 0.80,
+  metalness: 0.04
+});
+
+const trimMat = new THREE.MeshStandardMaterial({
+  map: woodTex.map,
+  bumpMap: woodTex.bumpMap,
+  bumpScale: 0.022,
+  color: 0xb7997f,
+  roughness: 0.86
+});
+
+const pierGroup = new THREE.Group();
+scene.add(pierGroup);
+
+// Collect nail head positions for a single crisp InstancedMesh
+const nailPositions = [];
+
+// Main sitting deck planks (y top = 0.72) with clear dark seams, slight wear warp & iron nails
+for (let i = 0; i < 15; i++) {
+  const z = 1.26 - i * 0.21;
+  const wVar = (i % 3 === 0 ? 0.184 : 0.188);
+  const mat = plankMats[(i * 7 + (i % 2)) % plankMats.length];
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.065, wVar), mat);
+  const yJitter = ((i * 19) % 5 - 2) * 0.0014;
+  plank.position.set(-0.14, 0.688 + yJitter, z);
+  plank.rotation.z = ((i % 3) - 1) * 0.0022;
+  plank.rotation.x = (((i + 1) % 3) - 1) * 0.003;
+  pierGroup.add(plank);
+
+  // Nails along the 3 structural joist lines
+  for (const nx of [-1.54, -0.28, 1.22]) {
+    nailPositions.push([nx - 0.015, 0.722 + yJitter, z - 0.042]);
+    nailPositions.push([nx + 0.014, 0.722 + yJitter, z + 0.040]);
+  }
+}
+
+// Left-front pier wing extending forward to z = -3.32 (hosts radio & lantern post cleanly on planks)
+for (let i = 0; i < 8; i++) {
+  const z = -1.89 - i * 0.205;
+  const wVar = (i % 2 === 0 ? 0.182 : 0.186);
+  const mat = plankMats[(i + 1) % plankMats.length];
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.065, wVar), mat);
+  const yJitter = ((i * 13) % 5 - 2) * 0.0014;
+  plank.position.set(-0.96, 0.688 + yJitter, z);
+  plank.rotation.x = ((i % 3) - 1) * 0.003;
+  pierGroup.add(plank);
+
+  for (const nx of [-1.54, -0.32]) {
+    nailPositions.push([nx - 0.012, 0.722 + yJitter, z - 0.038]);
+    nailPositions.push([nx + 0.012, 0.722 + yJitter, z + 0.038]);
+  }
+}
+
+// Rusty iron nail heads across deck planks
+const nailGeo = new THREE.CylinderGeometry(0.0085, 0.009, 0.007, 6);
+const nailMat = new THREE.MeshStandardMaterial({ color: 0x3b2d26, roughness: 0.62, metalness: 0.58 });
+const nailInst = new THREE.InstancedMesh(nailGeo, nailMat, nailPositions.length);
+const nailDummy = new THREE.Object3D();
+nailPositions.forEach(([nx, ny, nz], idx) => {
+  nailDummy.position.set(nx, ny, nz);
+  nailDummy.rotation.set(0, (idx * 1.1) % 6.28, 0);
+  nailDummy.updateMatrix();
+  nailInst.setMatrixAt(idx, nailDummy.matrix);
+});
+pierGroup.add(nailInst);
+
+// Dark under-deck backing joists visible subtly through the plank seams
+const darkJoistMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.94 });
+const beamL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 4.75), postMat);
+beamL.position.set(-1.58, 0.57, -1.04);
+pierGroup.add(beamL);
+const beamMid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 4.75), postMat);
+beamMid.position.set(-0.28, 0.57, -1.04);
+pierGroup.add(beamMid);
+const beamR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 3.15), postMat);
+beamR.position.set(1.26, 0.57, -0.24);
+pierGroup.add(beamR);
+const seamShadowMain = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.04, 3.05), darkJoistMat);
+seamShadowMain.position.set(-0.14, 0.635, -0.22);
+pierGroup.add(seamShadowMain);
+const seamShadowWing = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.04, 1.56), darkJoistMat);
+seamShadowWing.position.set(-0.96, 0.635, -2.55);
+pierGroup.add(seamShadowWing);
+
+// Worn wooden edge curb strips along front deck edges
+const frontCurbRight = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.042, 0.055), trimMat);
+frontCurbRight.position.set(0.62, 0.732, -1.75);
+pierGroup.add(frontCurbRight);
+const wingSideCurb = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.042, 1.62), trimMat);
+wingSideCurb.position.set(-0.20, 0.732, -2.57);
+pierGroup.add(wingSideCurb);
+const wingFrontCurb = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.042, 0.055), trimMat);
+wingFrontCurb.position.set(-0.96, 0.732, -3.39);
+pierGroup.add(wingFrontCurb);
+
+// Pier structural pilings descending cleanly UNDER the deck into the lake (never blocking center-left view)
+const pilingCoords = [
+  [-1.62, -3.28], [-0.28, -3.28], [-1.62, -1.65],
+  [1.28, -1.65], [-1.62, 0.7], [1.28, 0.7]
+];
+for (const [px, pz] of pilingCoords) {
+  const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 1.65, 10), postMat);
+  pile.position.set(px, -0.145, pz);
+  pierGroup.add(pile);
+}
+
+// Short weathered corner mooring bollard on outer-left corner with rope wrap (textured & lit)
+const cornerBollard = new THREE.Group();
+cornerBollard.position.set(-1.54, 0.72, -3.24);
+const bollardWood = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.30, 10), postMat);
+bollardWood.position.y = 0.15;
+cornerBollard.add(bollardWood);
+const bollardCap = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.050, 0.025, 10), trimMat);
+bollardCap.position.y = 0.31;
+cornerBollard.add(bollardCap);
+const ropeMat = new THREE.MeshStandardMaterial({ color: 0xb69970, roughness: 0.92 });
+for (let r = 0; r < 3; r++) {
+  const wrapRing = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.011, 6, 14), ropeMat);
+  wrapRing.rotation.x = Math.PI / 2;
+  wrapRing.position.y = 0.09 + r * 0.022;
+  cornerBollard.add(wrapRing);
+}
+pierGroup.add(cornerBollard);
+
+// Left railing along outer edge of pier
+const railPostsL = [[-1.62, -2.78], [-1.62, -1.55], [-1.62, -0.35], [-1.62, 0.85]];
+for (const [px, pz] of railPostsL) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.90, 0.08), postMat);
+  post.position.set(px, 1.15, pz);
+  pierGroup.add(post);
+}
+const topRailL = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.06, 3.78), postMat);
+topRailL.position.set(-1.62, 1.59, -0.96);
+pierGroup.add(topRailL);
+const midRailL = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.045, 3.78), postMat);
+midRailL.position.set(-1.62, 1.17, -0.96);
+pierGroup.add(midRailL);
+
+// Right side railing (frames right periphery cleanly)
+const railPostsR = [[1.28, -1.62], [1.28, -0.35], [1.28, 0.95]];
+for (const [px, pz] of railPostsR) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.08), postMat);
+  post.position.set(px, 1.13, pz);
+  pierGroup.add(post);
+}
+const topRailR = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.06, 2.7), postMat);
+topRailR.position.set(1.28, 1.56, -0.32);
+pierGroup.add(topRailR);
+
+// Static lakeside props on pier deck (decorative only, no new systems):
+// 1) Small weathered galvanized fishing bucket on lower-right deck edge
+const bucketGroup = new THREE.Group();
+bucketGroup.position.set(0.38, 0.72, -1.58);
+bucketGroup.rotation.y = -0.35;
+const bucketMetalMat = new THREE.MeshStandardMaterial({ color: 0x8b96a0, roughness: 0.52, metalness: 0.55, side: THREE.DoubleSide });
+const bucketRimMat = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.45, metalness: 0.65 });
+const bucketShell = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.088, 0.22, 14, 1, true), bucketMetalMat);
+bucketShell.position.y = 0.11;
+bucketGroup.add(bucketShell);
+const bucketBottom = new THREE.Mesh(new THREE.CircleGeometry(0.088, 14), bucketRimMat);
+bucketBottom.rotation.x = -Math.PI / 2;
+bucketBottom.position.y = 0.004;
+bucketGroup.add(bucketBottom);
+const bucketWater = new THREE.Mesh(
+  new THREE.CircleGeometry(0.102, 14),
+  new THREE.MeshStandardMaterial({ color: 0x243b54, roughness: 0.14, metalness: 0.35 })
+);
+bucketWater.rotation.x = -Math.PI / 2;
+bucketWater.position.y = 0.165;
+bucketGroup.add(bucketWater);
+for (const [ry, rad] of [[0.06, 0.096], [0.16, 0.108], [0.22, 0.114]]) {
+  const band = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.006, 6, 18), bucketRimMat);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = ry;
+  bucketGroup.add(band);
+}
+const bailCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.114, 0.20, 0),
+  new THREE.Vector3(-0.082, 0.27, 0.055),
+  new THREE.Vector3(0.0, 0.295, 0.075),
+  new THREE.Vector3(0.082, 0.27, 0.055),
+  new THREE.Vector3(0.114, 0.20, 0)
+]);
+const bailWire = new THREE.Mesh(new THREE.TubeGeometry(bailCurve, 14, 0.004, 6, false), bucketRimMat);
+bucketGroup.add(bailWire);
+const bailGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.065, 8), trimMat);
+bailGrip.rotation.z = Math.PI / 2;
+bailGrip.position.set(0, 0.295, 0.075);
+bucketGroup.add(bailGrip);
+pierGroup.add(bucketGroup);
+
+// 2) Coiled mooring rope resting near the front-left deck edge
+const ropeCoilGroup = new THREE.Group();
+ropeCoilGroup.position.set(-1.18, 0.72, -2.38);
+for (let c = 0; c < 4; c++) {
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.062 + c * 0.022, 0.011, 6, 18), ropeMat);
+  coil.rotation.x = Math.PI / 2;
+  coil.position.y = 0.012 + (c % 2) * 0.004;
+  ropeCoilGroup.add(coil);
+}
+pierGroup.add(ropeCoilGroup);
+
+// Slim Textured Lantern Post & Hanging Paper Lantern (positioned so lantern is 100% inside mobile portrait frame)
+const lanternPostX = -0.88;
+const lanternPostZ = -3.05;
+const lanternStand = new THREE.Mesh(new THREE.BoxGeometry(0.078, 1.82, 0.078), postMat);
+lanternStand.position.set(lanternPostX, 1.62, lanternPostZ);
+pierGroup.add(lanternStand);
+
+const lanternPostCap = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.036, 0.105), trimMat);
+lanternPostCap.position.set(lanternPostX, 2.54, lanternPostZ);
+pierGroup.add(lanternPostCap);
+
+const lanternPostBase = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.065, 0.125), trimMat);
+lanternPostBase.position.set(lanternPostX, 0.75, lanternPostZ);
+pierGroup.add(lanternPostBase);
+
+const lanternArm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.052, 0.052), postMat);
+lanternArm.position.set(lanternPostX + 0.19, 2.40, lanternPostZ);
+pierGroup.add(lanternArm);
+
+const lanternBrace = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.04), postMat);
+lanternBrace.position.set(lanternPostX + 0.11, 2.28, lanternPostZ);
+lanternBrace.rotation.z = 0.74;
+pierGroup.add(lanternBrace);
+
+const lanternPivot = new THREE.Group();
+lanternPivot.position.set(lanternWorldPos.x, 2.38, lanternWorldPos.z);
+scene.add(lanternPivot);
+
+const lanternCord = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.007, 0.007, 0.32, 5),
+  new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.9 })
+);
+lanternCord.position.y = -0.16;
+lanternPivot.add(lanternCord);
+
+const lanternCapMat = new THREE.MeshStandardMaterial({ color: 0x2e2017, roughness: 0.82 });
+const lanternTopCap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.11, 0.056, 10), lanternCapMat);
+lanternTopCap.position.y = -0.35;
+lanternPivot.add(lanternTopCap);
+
+const lanternPaperMat = new THREE.MeshStandardMaterial({
+  color: 0xffd599,
+  emissive: 0xff8e2b,
+  emissiveIntensity: 1.5,
+  roughness: 0.65
+});
+const lanternBody = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.092, 0.30, 12), lanternPaperMat);
+lanternBody.position.y = -0.53;
+lanternPivot.add(lanternBody);
+
+// Decorative ribs around paper lantern
+for (let r = 0; r < 3; r++) {
+  const rib = new THREE.Mesh(new THREE.TorusGeometry(0.103 - r * 0.003, 0.005, 5, 16), lanternCapMat);
+  rib.rotation.x = Math.PI / 2;
+  rib.position.y = -0.44 - r * 0.092;
+  lanternPivot.add(rib);
+}
+const lanternBotCap = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.062, 0.052, 10), lanternCapMat);
+lanternBotCap.position.y = -0.70;
+lanternPivot.add(lanternBotCap);
+
+// Lantern warm PointLight + soft glow sprite
+const lanternLight = new THREE.PointLight(0xff9b40, 3.2, 11, 1.45);
+lanternLight.position.set(0, -0.54, 0);
+lanternPivot.add(lanternLight);
+
+const lanternGlowTex = createGlowTexture();
+const lanternSpriteMat = new THREE.SpriteMaterial({
+  map: lanternGlowTex,
+  color: 0xffae52,
+  transparent: true,
+  opacity: 0.62,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+const lanternSprite = new THREE.Sprite(lanternSpriteMat);
+lanternSprite.position.set(0, -0.53, 0);
+lanternSprite.scale.set(1.40, 1.40, 1);
+lanternPivot.add(lanternSprite);
+
+// Scene lighting (dusk sun + night moon + ambient hemisphere + subtle lantern deck bounce)
+const hemiLight = new THREE.HemisphereLight(0x8a7596, 0x352c26, 0.85);
+scene.add(hemiLight);
+
+const sunMoonLight = new THREE.DirectionalLight(0xffb574, 1.35);
+sunMoonLight.position.set(-14, 10, -40);
+scene.add(sunMoonLight);
+
+// Soft warm fill around pier/radio/rod/hand so wood grain and props stay clearly legible at night
+const deckFillLight = new THREE.PointLight(0xffb064, 1.05, 5.2, 1.4);
+deckFillLight.position.set(0.05, 1.62, -1.10);
+scene.add(deckFillLight);
+
+/* ==========================================================================
+   8. Fireflies (GPU-Drifted Soft Glowing Points Near Lantern & Shoreline)
+   ========================================================================== */
+const fireflyCount = 108;
+const ffPos = new Float32Array(fireflyCount * 3);
+const ffPhase = new Float32Array(fireflyCount);
+const ffSpeed = new Float32Array(fireflyCount);
+const ffSize = new Float32Array(fireflyCount);
+const ffTier = new Float32Array(fireflyCount);
+
+for (let i = 0; i < fireflyCount; i++) {
+  let x, y, z;
+  if (i < 38) {
+    // Cluster near the glowing lantern & pier left/right edges (clearly visible in portrait view)
+    if (i < 22) {
+      x = lanternWorldPos.x + (Math.random() - 0.32) * 2.2;
+      y = 0.85 + Math.random() * 1.65;
+      z = lanternWorldPos.z + (Math.random() - 0.55) * 2.6;
+    } else {
+      x = (Math.random() - 0.5) * 3.6;
+      y = 0.65 + Math.random() * 1.85;
+      z = -2.2 - Math.random() * 3.2;
+    }
+  } else if (i < 78) {
+    // Drifting above near-shore reeds, lily pads & lakeside edges
+    const side = (i % 2 === 0 ? -1 : 1);
+    const edgeBias = Math.random() < 0.65 ? side * (1.2 + Math.random() * 2.8) : (Math.random() - 0.5) * 5.2;
+    x = edgeBias;
+    y = 0.38 + Math.random() * 2.05;
+    z = -4.2 - Math.random() * 6.5;
+  } else {
+    // Wider panoramic shoreline fireflies when player drags camera left/right
+    x = (Math.random() - 0.5) * 19.0;
+    y = 0.45 + Math.random() * 2.45;
+    z = -4.8 - Math.random() * 11.5;
+  }
+  ffPos[i * 3] = x;
+  ffPos[i * 3 + 1] = y;
+  ffPos[i * 3 + 2] = z;
+  ffPhase[i] = Math.random() * 6.283;
+  ffSpeed[i] = 0.55 + Math.random() * 0.72;
+  ffSize[i] = 0.78 + Math.random() * 0.56;
+  // Smoothly staggered reveal tier across all spatial groups (sparse at dusk, rich at night)
+  ffTier[i] = (i * 0.6180339887) % 1.0;
+}
+
+const ffGeo = new THREE.BufferGeometry();
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+ffGeo.setAttribute('aPhase', new THREE.BufferAttribute(ffPhase, 1));
+ffGeo.setAttribute('aSpeed', new THREE.BufferAttribute(ffSpeed, 1));
+ffGeo.setAttribute('aSize', new THREE.BufferAttribute(ffSize, 1));
+ffGeo.setAttribute('aTier', new THREE.BufferAttribute(ffTier, 1));
+
+const ffUniforms = {
+  uTime: { value: 0 },
+  uIntensity: { value: 0.16 },
+  uPixelRatio: { value: renderer.getPixelRatio() }
+};
+ffUniformsRef = ffUniforms;
+const ffMat = new THREE.ShaderMaterial({
+  uniforms: ffUniforms,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `
+    attribute float aPhase;
+    attribute float aSpeed;
+    attribute float aSize;
+    attribute float aTier;
+    uniform float uTime;
+    uniform float uIntensity;
+    uniform float uPixelRatio;
+    varying float vAlpha;
+    void main() {
+      // Gentle organic 3D drift computed on GPU (zero per-frame CPU buffer upload)
+      vec3 drifted = position + vec3(
+        sin(uTime * 0.36 * aSpeed + aPhase) * 0.42,
+        sin(uTime * 0.54 * aSpeed + aPhase * 1.7) * 0.24,
+        cos(uTime * 0.30 * aSpeed + aPhase * 0.8) * 0.36
+      );
+      float wave = 0.5 + 0.5 * sin(uTime * aSpeed * 1.65 + aPhase);
+      float pulse = 0.28 + 0.72 * (wave * wave);
+      // Gradually reveal more fireflies as dusk deepens into night
+      float threshold = aTier * 0.82;
+      float reveal = smoothstep(threshold, threshold + 0.22, uIntensity);
+      vAlpha = pulse * reveal * (0.48 + 0.52 * uIntensity);
+      vec4 mvPos = modelViewMatrix * vec4(drifted, 1.0);
+      gl_PointSize = clamp((58.0 * aSize / max(-mvPos.z, 1.2)) * uPixelRatio * (0.78 + 0.42 * pulse), 4.5, 36.0);
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float halo = smoothstep(0.5, 0.0, d);
+      float core = smoothstep(0.20, 0.0, d);
+      vec3 col = mix(vec3(0.82, 0.96, 0.34), vec3(1.0, 0.99, 0.80), core);
+      float a = (halo * halo * 0.65 + core * 0.75) * vAlpha;
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+    }
+  `
+});
+const fireflies = new THREE.Points(ffGeo, ffMat);
+fireflies.frustumCulled = false;
+scene.add(fireflies);
+
+/* ==========================================================================
+   9. Physical 3D Vintage Radio (Pier Left, Always in Lower-Left View)
+   ========================================================================== */
+const radioState = {
+  on: false,
+  station: 0,
+  volumeIndex: 1,
+  customGain: null,
+  interacted: false
+};
+
+const radioGroup = new THREE.Group();
+// Placed on the front-left wooden pier planks, angled warmly toward the player
+radioGroup.position.set(-0.36, 0.72, -1.88);
+radioGroup.rotation.y = 0.42;
+scene.add(radioGroup);
+
+const radioInteractive = []; // { mesh, action }
+
+// Rounded casing via ExtrudeGeometry
+const rW = 0.30, rH = 0.19, rD = 0.115, rRad = 0.022;
+const bodyShape = new THREE.Shape();
+bodyShape.moveTo(-rW / 2 + rRad, -rH / 2);
+bodyShape.lineTo(rW / 2 - rRad, -rH / 2);
+bodyShape.quadraticCurveTo(rW / 2, -rH / 2, rW / 2, -rH / 2 + rRad);
+bodyShape.lineTo(rW / 2, rH / 2 - rRad);
+bodyShape.quadraticCurveTo(rW / 2, rH / 2, rW / 2 - rRad, rH / 2);
+bodyShape.lineTo(-rW / 2 + rRad, rH / 2);
+bodyShape.quadraticCurveTo(-rW / 2, rH / 2, -rW / 2, rH / 2 - rRad);
+bodyShape.lineTo(-rW / 2, -rH / 2 + rRad);
+bodyShape.quadraticCurveTo(-rW / 2, -rH / 2, -rW / 2 + rRad, -rH / 2);
+
+const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+  depth: rD,
+  bevelEnabled: true,
+  bevelThickness: 0.012,
+  bevelSize: 0.01,
+  bevelSegments: 3
+});
+bodyGeo.center();
+
+const radioWoodMat = new THREE.MeshStandardMaterial({
+  color: 0x6b442b,
+  roughness: 0.56,
+  metalness: 0.08
+});
+const radioBodyMesh = new THREE.Mesh(bodyGeo, radioWoodMat);
+radioBodyMesh.position.y = rH / 2 + 0.014;
+radioGroup.add(radioBodyMesh);
+radioInteractive.push({ mesh: radioBodyMesh, action: 'power' });
+
+// Cream front face bezel
+const frontMat = new THREE.MeshStandardMaterial({ color: 0xded1bc, roughness: 0.65 });
+const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(rW - 0.024, rH - 0.024, 0.014), frontMat);
+frontPanel.position.set(0, rH / 2 + 0.014, rD / 2 + 0.008);
+radioGroup.add(frontPanel);
+radioInteractive.push({ mesh: frontPanel, action: 'power' });
+
+// Speaker grille (left side)
+const speakerMat = new THREE.MeshStandardMaterial({
+  map: createSpeakerTexture(),
+  roughness: 0.72,
+  metalness: 0.12
+});
+const speakerMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.122, 0.132), speakerMat);
+speakerMesh.position.set(-0.068, rH / 2 + 0.014, rD / 2 + 0.0165);
+radioGroup.add(speakerMesh);
+radioInteractive.push({ mesh: speakerMesh, action: 'power' });
+
+// Frequency dial window (upper right)
+const dialTex = createDialTexture();
+const dialMat = new THREE.MeshStandardMaterial({
+  map: dialTex,
+  emissive: 0xffa64d,
+  emissiveMap: dialTex,
+  emissiveIntensity: 0.08,
+  roughness: 0.25
+});
+const dialMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.122, 0.052), dialMat);
+dialMesh.position.set(0.068, rH / 2 + 0.048, rD / 2 + 0.0165);
+radioGroup.add(dialMesh);
+radioInteractive.push({ mesh: dialMesh, action: 'station' });
+
+// Movable red dial needle
+const needleMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.0055, 0.046, 0.004),
+  new THREE.MeshStandardMaterial({ color: 0xeb5038, emissive: 0xb82e18, emissiveIntensity: 0.5 })
+);
+needleMesh.position.set(0.032, rH / 2 + 0.048, rD / 2 + 0.019);
+radioGroup.add(needleMesh);
+
+// Tiny power LED indicator
+const ledMat = new THREE.MeshStandardMaterial({
+  color: 0x3b2c20,
+  emissive: 0xffb347,
+  emissiveIntensity: 0.0
+});
+const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), ledMat);
+ledMesh.position.set(0.124, rH / 2 + 0.078, rD / 2 + 0.016);
+radioGroup.add(ledMesh);
+
+// Rotary Knobs (Station + Volume) with generous invisible tap hitboxes
+function createKnob(x, y, z, action) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x3c2d23, roughness: 0.38, metalness: 0.32 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd8b47c, roughness: 0.35, metalness: 0.6 });
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.022, 16), metalMat);
+  cyl.rotation.x = Math.PI / 2;
+  g.add(cyl);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.024, 16), rimMat);
+  cap.rotation.x = Math.PI / 2;
+  g.add(cap);
+  const tick = new THREE.Mesh(
+    new THREE.BoxGeometry(0.0035, 0.012, 0.006),
+    new THREE.MeshBasicMaterial({ color: 0x22160f })
+  );
+  tick.position.set(0, 0.007, 0.012);
+  g.add(tick);
+
+  // Invisible slightly larger collider for comfortable mobile touch
+  const hit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.036, 10, 10),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  hit.position.z = 0.008;
+  g.add(hit);
+  radioGroup.add(g);
+  radioInteractive.push({ mesh: hit, action });
+  radioInteractive.push({ mesh: cyl, action });
+  radioInteractive.push({ mesh: cap, action });
+  return g;
+}
+
+const stationKnob = createKnob(0.038, rH / 2 - 0.022, rD / 2 + 0.020, 'station');
+const volumeKnob = createKnob(0.098, rH / 2 - 0.022, rD / 2 + 0.020, 'volume');
+
+// Angled telescopic antenna
+const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.85 });
+const antBase = new THREE.Group();
+antBase.position.set(-0.105, rH + 0.022, -0.025);
+antBase.rotation.z = 0.36;
+antBase.rotation.x = -0.14;
+const antRod = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0042, 0.42, 8), chromeMat);
+antRod.position.y = 0.21;
+antBase.add(antRod);
+const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 8), chromeMat);
+antTip.position.y = 0.425;
+antBase.add(antTip);
+radioGroup.add(antBase);
+
+// Carrying handle on top
+const handleMat = new THREE.MeshStandardMaterial({ color: 0x3b2619, roughness: 0.65 });
+const handleCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.088, rH + 0.02, 0),
+  new THREE.Vector3(-0.072, rH + 0.068, 0),
+  new THREE.Vector3(0.072, rH + 0.068, 0),
+  new THREE.Vector3(0.088, rH + 0.02, 0)
+]);
+const handleMesh = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 18, 0.0075, 8, false), handleMat);
+radioGroup.add(handleMesh);
+
+// Little feet under radio
+for (const fx of [-0.11, 0.11]) {
+  for (const fz of [-0.04, 0.04]) {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.014, 8), handleMat);
+    foot.position.set(fx, 0.007, fz);
+    radioGroup.add(foot);
+  }
+}
+
+const radioTargetMeshes = radioInteractive.map(r => r.mesh);
+
+function updateRadioVisuals() {
+  const needleX = [0.026, 0.068, 0.110][radioState.station];
+  needleMesh.position.x = needleX;
+  stationKnob.rotation.z = [-0.72, 0.0, 0.72][radioState.station];
+  volumeKnob.rotation.z = VOLUME_LEVELS[radioState.volumeIndex].angle;
+
+  dialMat.emissiveIntensity = radioState.on ? 0.92 : 0.08;
+  ledMat.emissiveIntensity = radioState.on ? 1.8 : 0.0;
+  ledMat.color.setHex(radioState.on ? 0xffcb78 : 0x3b2c20);
+
+  const pill = document.getElementById('radio-pill');
+  const st = STATIONS[radioState.station];
+  const volLbl = VOLUME_LEVELS[radioState.volumeIndex].label;
+  pill.textContent = `${st.freq} · ${st.name}（${volLbl}）`;
+  pill.classList.toggle('visible', radioState.on);
+}
+updateRadioVisuals();
+
+/* ==========================================================================
+   10. First-Person Fishing Rod, Stylized Hand, Reel, Line & Bobber
+   ========================================================================== */
+const rodRoot = new THREE.Group();
+// Attached to camera so the player holds the rod naturally in first person
+rodRootRef = rodRoot;
+syncResponsiveRodPose();
+camera.add(rodRoot);
+
+const rodPivot = new THREE.Group();
+rodRoot.add(rodPivot);
+
+// Cork handle
+const corkMat = new THREE.MeshStandardMaterial({ color: 0xb0865a, roughness: 0.86 });
+const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.4, metalness: 0.65 });
+const rodBlankMat = new THREE.MeshStandardMaterial({ color: 0x263f54, roughness: 0.35, metalness: 0.25 });
+const guideMat = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.28, metalness: 0.8 });
+
+const handleCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.34, 10), corkMat);
+handleCyl.rotation.x = Math.PI / 2;
+handleCyl.position.set(0, 0, 0.02);
+rodPivot.add(handleCyl);
+
+// Stylized rounded hand & cozy cuff gripping the cork handle (calibrated first-person proportions)
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8a885, roughness: 0.74 });
+const cuffMat = new THREE.MeshStandardMaterial({ color: 0xc8baa6, roughness: 0.88 });
+const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x35495e, roughness: 0.86 });
+const handGroup = new THREE.Group();
+handGroup.position.set(0.004, -0.004, 0.02);
+rodPivot.add(handGroup);
+
+// Soft rounded palm wrapping the outer-right side of the cork grip (proportional to 0.015-0.017m handle)
+const palmGeo = new THREE.SphereGeometry(0.030, 12, 10);
+palmGeo.scale(0.88, 0.80, 1.22);
+const palm = new THREE.Mesh(palmGeo, skinMat);
+palm.position.set(0.015, -0.004, 0.014);
+handGroup.add(palm);
+
+// Simple unified rounded mitten-like finger wrap around the handle (no uncanny separate fingers)
+const wrapGeo = new THREE.CapsuleGeometry(0.017, 0.038, 6, 10);
+const fingerWrap = new THREE.Mesh(wrapGeo, skinMat);
+fingerWrap.rotation.x = Math.PI / 2;
+fingerWrap.scale.set(1.02, 0.86, 1.0);
+fingerWrap.position.set(-0.010, -0.012, 0.005);
+handGroup.add(fingerWrap);
+
+// Soft rounded knuckle bridge across top-left of handle
+const knuckleGeo = new THREE.CapsuleGeometry(0.013, 0.034, 5, 8);
+const knucklePad = new THREE.Mesh(knuckleGeo, skinMat);
+knucklePad.rotation.x = Math.PI / 2;
+knucklePad.position.set(-0.015, 0.002, 0.005);
+handGroup.add(knucklePad);
+
+// Simple rounded thumb resting naturally along top of cork handle
+const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.030, 6, 8), skinMat);
+thumb.rotation.x = Math.PI / 2 - 0.16;
+thumb.rotation.z = 0.24;
+thumb.position.set(-0.005, 0.019, -0.010);
+handGroup.add(thumb);
+
+// Rounded wrist transitioning cleanly into ribbed cuff
+const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.044, 10), skinMat);
+wrist.rotation.x = Math.PI / 2 + 0.24;
+wrist.rotation.z = -0.18;
+wrist.position.set(0.020, -0.016, 0.054);
+handGroup.add(wrist);
+
+// Ribbed knit cuff ring
+const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.034, 12), cuffMat);
+cuff.rotation.x = Math.PI / 2 + 0.28;
+cuff.rotation.z = -0.20;
+cuff.position.set(0.026, -0.025, 0.082);
+handGroup.add(cuff);
+
+// Cozy jacket forearm sleeve tucked naturally into lower-right corner (calibrated radius 0.028-0.034, len 0.15)
+const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.15, 12), sleeveMat);
+sleeve.rotation.x = Math.PI / 2 + 0.34;
+sleeve.rotation.z = -0.22;
+sleeve.position.set(0.044, -0.054, 0.156);
+handGroup.add(sleeve);
+
+// Spinning reel mounted beneath rod handle
+const reelGroup = new THREE.Group();
+reelGroup.position.set(0, -0.038, -0.065);
+rodPivot.add(reelGroup);
+
+const reelFoot = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.04, 0.022), darkMetalMat);
+reelFoot.position.y = 0.02;
+reelGroup.add(reelFoot);
+
+const reelBody = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.042, 0.056), darkMetalMat);
+reelGroup.add(reelBody);
+
+const reelSpool = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.038, 14), chromeMat);
+reelSpool.rotation.x = Math.PI / 2;
+reelSpool.position.set(0, -0.006, -0.042);
+reelGroup.add(reelSpool);
+
+const reelCrankPivot = new THREE.Group();
+reelCrankPivot.position.set(-0.024, 0, 0.006);
+const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.036, 0.007), chromeMat);
+crankArm.position.y = 0.016;
+reelCrankPivot.add(crankArm);
+const crankKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.018, 8), corkMat);
+crankKnob.rotation.z = Math.PI / 2;
+crankKnob.position.set(-0.010, 0.032, 0);
+reelCrankPivot.add(crankKnob);
+reelGroup.add(reelCrankPivot);
+
+// Segmented flexible fishing rod blank + guide rings (zero per-frame allocation)
+const ROD_SEGS = 14;
+const ROD_LEN = 1.90;
+const rodSegs = [];
+const rodGuides = [];
+for (let i = 0; i < ROD_SEGS; i++) {
+  const u0 = i / ROD_SEGS;
+  const u1 = (i + 1) / ROD_SEGS;
+  const r0 = THREE.MathUtils.lerp(0.0115, 0.0028, u0);
+  const r1 = THREE.MathUtils.lerp(0.0115, 0.0028, u1);
+  const segLen = ROD_LEN / ROD_SEGS + 0.006;
+  const g = new THREE.CylinderGeometry(r1, r0, segLen, 7);
+  g.translate(0, segLen * 0.5, 0);
+  g.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, rodBlankMat);
+  rodPivot.add(m);
+  rodSegs.push(m);
+
+  if (i === 2 || i === 5 || i === 8 || i === 11 || i === 13) {
+    const gr = THREE.MathUtils.lerp(0.016, 0.007, u1);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(gr, 0.0018, 5, 10), guideMat);
+    rodPivot.add(ring);
+    rodGuides.push({ mesh: ring, u: u1, offset: gr + r1 * 0.8 });
+  }
+}
+
+const rodTipLocal = new THREE.Vector3();
+const rodTipWorld = new THREE.Vector3();
+const _p0 = new THREE.Vector3();
+const _p1 = new THREE.Vector3();
+const _p1World = new THREE.Vector3();
+
+function getRodCurvePoint(u, bendY, bendX, out) {
+  const baseZ = -0.14;
+  const b = u * u * u;
+  out.set(
+    bendX * b,
+    0.005 + u * 0.22 + bendY * b,
+    baseZ - u * ROD_LEN + Math.abs(bendY) * 0.14 * b
+  );
+  return out;
+}
+
+function updateRodGeometry(bendY, bendX) {
+  for (let i = 0; i < ROD_SEGS; i++) {
+    const u0 = i / ROD_SEGS;
+    const u1 = (i + 1) / ROD_SEGS;
+    getRodCurvePoint(u0, bendY, bendX, _p0);
+    getRodCurvePoint(u1, bendY, bendX, _p1);
+    const seg = rodSegs[i];
+    seg.position.copy(_p0);
+    _p1World.copy(_p1);
+    rodPivot.localToWorld(_p1World);
+    seg.lookAt(_p1World);
+  }
+  for (const gd of rodGuides) {
+    getRodCurvePoint(gd.u, bendY, bendX, _p0);
+    gd.mesh.position.copy(_p0);
+    gd.mesh.position.y -= gd.offset;
+  }
+  getRodCurvePoint(1.0, bendY, bendX, rodTipLocal);
+  rodTipWorld.copy(rodTipLocal);
+  rodPivot.localToWorld(rodTipWorld);
+}
+
+// Fishing line (24-point catenary)
+const LINE_PTS = 24;
+const lineArr = new Float32Array(LINE_PTS * 3);
+const lineGeo = new THREE.BufferGeometry();
+lineGeo.setAttribute('position', new THREE.BufferAttribute(lineArr, 3));
+const lineMat = new THREE.LineBasicMaterial({
+  color: 0xdbe8f5,
+  transparent: true,
+  opacity: 0.62
+});
+const fishingLine = new THREE.Line(lineGeo, lineMat);
+fishingLine.frustumCulled = false;
+scene.add(fishingLine);
+
+// Classic Red-and-White Bobber (slim realistic float with subtle glow tip for night visibility)
+const bobberGroup = new THREE.Group();
+scene.add(bobberGroup);
+const bobBodyGroup = new THREE.Group();
+bobBodyGroup.scale.set(0.86, 1.16, 0.86);
+bobberGroup.add(bobBodyGroup);
+const bobTop = new THREE.Mesh(
+  new THREE.SphereGeometry(0.036, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+  new THREE.MeshStandardMaterial({ color: 0xe64533, roughness: 0.32 })
+);
+bobBodyGroup.add(bobTop);
+const bobBot = new THREE.Mesh(
+  new THREE.SphereGeometry(0.036, 14, 10, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52),
+  new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.35 })
+);
+bobBodyGroup.add(bobBot);
+const bobStem = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.0055, 0.007, 0.095, 8),
+  new THREE.MeshStandardMaterial({ color: 0xf24e38, roughness: 0.4 })
+);
+bobStem.position.y = 0.058;
+bobberGroup.add(bobStem);
+const bobTipMat = new THREE.MeshStandardMaterial({
+  color: 0xffd78c,
+  emissive: 0xff9a3c,
+  emissiveIntensity: 0.85
+});
+const bobTip = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), bobTipMat);
+bobTip.position.y = 0.106;
+bobberGroup.add(bobTip);
+
+// Splash water droplets (soft circular shader particles with natural fade)
+const splashCount = 24;
+const splashPos = new Float32Array(splashCount * 3);
+const splashVel = [];
+const splashAge = new Float32Array(splashCount);
+const splashSize = new Float32Array(splashCount);
+for (let i = 0; i < splashCount; i++) {
+  splashVel.push(new THREE.Vector3());
+  splashAge[i] = 1.0;
+  splashSize[i] = 0.65 + Math.random() * 0.65;
+  splashPos[i * 3 + 1] = -5.0;
+}
+const splashGeo = new THREE.BufferGeometry();
+splashGeo.setAttribute('position', new THREE.BufferAttribute(splashPos, 3));
+splashGeo.setAttribute('aAge', new THREE.BufferAttribute(splashAge, 1));
+splashGeo.setAttribute('aSize', new THREE.BufferAttribute(splashSize, 1));
+
+const splashUniforms = {
+  uPixelRatio: { value: renderer.getPixelRatio() },
+  uColor: { value: new THREE.Color(0xe6d4c6) }
+};
+splashUniformsRef = splashUniforms;
+const splashMat = new THREE.ShaderMaterial({
+  uniforms: splashUniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `
+    attribute float aAge;
+    attribute float aSize;
+    uniform float uPixelRatio;
+    varying float vFade;
+    void main() {
+      float life = clamp(1.0 - aAge, 0.0, 1.0);
+      vFade = life * life;
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      float basePt = (42.0 * aSize / max(-mvPos.z, 1.2)) * uPixelRatio * (0.72 + 0.42 * life);
+      gl_PointSize = aAge < 0.99 ? clamp(basePt, 2.5, 18.0) : 0.0;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor;
+    varying float vFade;
+    void main() {
+      if (vFade < 0.01) discard;
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float soft = smoothstep(0.5, 0.10, d);
+      float alpha = soft * soft * 0.56 * vFade;
+      if (alpha < 0.01) discard;
+      gl_FragColor = vec4(uColor, alpha);
+    }
+  `
+});
+const splashPts = new THREE.Points(splashGeo, splashMat);
+splashPts.frustumCulled = false;
+scene.add(splashPts);
+
+function spawnSplash(x, z, strength = 1.0) {
+  for (let i = 0; i < splashCount; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = (0.32 + Math.random() * 0.88) * strength;
+    splashPos[i * 3] = x + (Math.random() - 0.5) * 0.12;
+    splashPos[i * 3 + 1] = 0.04;
+    splashPos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.12;
+    splashVel[i].set(Math.cos(ang) * spd, (1.25 + Math.random() * 1.25) * strength, Math.sin(ang) * spd);
+    splashAge[i] = 0;
+    splashSize[i] = (0.58 + Math.random() * 0.62) * Math.min(1.2, 0.75 + strength * 0.35);
+  }
+  splashGeo.attributes.position.needsUpdate = true;
+  splashGeo.attributes.aAge.needsUpdate = true;
+  splashGeo.attributes.aSize.needsUpdate = true;
+}
+
+// Gravity-driven water drip particles falling off freshly caught fish
+const dripCount = 18;
+const dripPos = new Float32Array(dripCount * 3);
+const dripVel = [];
+const dripAge = new Float32Array(dripCount);
+const dripSize = new Float32Array(dripCount);
+for (let i = 0; i < dripCount; i++) {
+  dripVel.push(new THREE.Vector3());
+  dripAge[i] = 1.0;
+  dripSize[i] = 0.55 + Math.random() * 0.45;
+  dripPos[i * 3 + 1] = -5.0;
+}
+const dripGeo = new THREE.BufferGeometry();
+dripGeo.setAttribute('position', new THREE.BufferAttribute(dripPos, 3));
+dripGeo.setAttribute('aAge', new THREE.BufferAttribute(dripAge, 1));
+dripGeo.setAttribute('aSize', new THREE.BufferAttribute(dripSize, 1));
+const dripPts = new THREE.Points(dripGeo, splashMat);
+dripPts.frustumCulled = false;
+scene.add(dripPts);
+
+let dripCursor = 0;
+function spawnFishDrip(x, y, z, vx = 0, vy = -0.18, vz = 0) {
+  const i = dripCursor;
+  dripCursor = (dripCursor + 1) % dripCount;
+  dripPos[i * 3] = x;
+  dripPos[i * 3 + 1] = y;
+  dripPos[i * 3 + 2] = z;
+  dripVel[i].set(vx, vy, vz);
+  dripAge[i] = 0.0;
+  dripSize[i] = 0.52 + Math.random() * 0.36;
+  dripGeo.attributes.position.needsUpdate = true;
+  dripGeo.attributes.aAge.needsUpdate = true;
+  dripGeo.attributes.aSize.needsUpdate = true;
+}
+
+/* ==========================================================================
+   11. Low-Poly 3D Fish Models (Common Silver + Night Rare Glowing)
+   ========================================================================== */
+const fishBodyTextures = { silver: null, nightGlow: null };
+
+function getFishBodyTexture(isRare) {
+  const key = isRare ? 'nightGlow' : 'silver';
+  if (fishBodyTextures[key]) return fishBodyTextures[key];
+
+  const w = 256;
+  const h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+
+  // Dorsal-to-ventral gradient (deep back -> luminous mid-flank -> pale belly)
+  const bodyGrad = ctx.createLinearGradient(0, 0, 0, h);
+  if (isRare) {
+    bodyGrad.addColorStop(0.0, '#0a1b3f');
+    bodyGrad.addColorStop(0.25, '#163d78');
+    bodyGrad.addColorStop(0.52, '#2567a8');
+    bodyGrad.addColorStop(0.78, '#52a6d8');
+    bodyGrad.addColorStop(1.0, '#a2dff5');
+  } else {
+    bodyGrad.addColorStop(0.0, '#273e56');
+    bodyGrad.addColorStop(0.24, '#476884');
+    bodyGrad.addColorStop(0.48, '#97b2c7');
+    bodyGrad.addColorStop(0.74, '#d8e1e8');
+    bodyGrad.addColorStop(1.0, '#f0ebe1');
+  }
+  ctx.fillStyle = bodyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft iridescent lateral band along mid-flank
+  const bandGrad = ctx.createLinearGradient(0, h * 0.34, 0, h * 0.64);
+  if (isRare) {
+    bandGrad.addColorStop(0, 'rgba(110, 232, 255, 0)');
+    bandGrad.addColorStop(0.5, 'rgba(118, 236, 255, 0.24)');
+    bandGrad.addColorStop(1, 'rgba(110, 232, 255, 0)');
+  } else {
+    bandGrad.addColorStop(0, 'rgba(246, 224, 198, 0)');
+    bandGrad.addColorStop(0.5, 'rgba(248, 230, 206, 0.22)');
+    bandGrad.addColorStop(1, 'rgba(246, 224, 198, 0)');
+  }
+  ctx.fillStyle = bandGrad;
+  ctx.fillRect(10, h * 0.34, w * 0.72, h * 0.30);
+
+  // Stylized overlapping scale arcs across the torso (u=0 tail -> u=1 nose)
+  const stepX = 14;
+  const stepY = 12;
+  const scaleR = 7.4;
+  for (let row = 1; row < Math.floor(h / stepY); row++) {
+    const cy = row * stepY;
+    const yNorm = cy / h;
+    // Fade scales gently toward dark dorsal ridge and pale belly
+    const fadeY = Math.sin(yNorm * Math.PI);
+    if (fadeY < 0.22) continue;
+    const rowOff = (row % 2) * (stepX * 0.5);
+    for (let cx = 20 + rowOff; cx < 182; cx += stepX) {
+      const xFade = THREE.MathUtils.smoothstep(cx, 16, 46) * (1 - THREE.MathUtils.smoothstep(cx, 154, 184));
+      const a = fadeY * xFade;
+      if (a < 0.08) continue;
+
+      // Subtle darker trailing scale rim (arc facing tail = -X)
+      ctx.strokeStyle = isRare
+        ? `rgba(8, 26, 62, ${(0.34 * a).toFixed(3)})`
+        : `rgba(30, 48, 68, ${(0.28 * a).toFixed(3)})`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, scaleR, Math.PI * 0.62, Math.PI * 1.38);
+      ctx.stroke();
+
+      // Delicate inner highlight crescent for stylized scale shimmer
+      ctx.strokeStyle = isRare
+        ? `rgba(148, 238, 255, ${(0.26 * a).toFixed(3)})`
+        : `rgba(244, 249, 255, ${(0.28 * a).toFixed(3)})`;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(cx + 1.1, cy, scaleR - 1.3, Math.PI * 0.66, Math.PI * 1.34);
+      ctx.stroke();
+    }
+  }
+
+  // Subtle gill plate curve separating smooth head from scaled torso
+  ctx.strokeStyle = isRare ? 'rgba(8, 22, 52, 0.42)' : 'rgba(34, 52, 72, 0.34)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(192, 30);
+  ctx.quadraticCurveTo(175, 64, 193, 98);
+  ctx.stroke();
+
+  ctx.strokeStyle = isRare ? 'rgba(146, 232, 255, 0.25)' : 'rgba(244, 248, 252, 0.28)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(194, 32);
+  ctx.quadraticCurveTo(177.5, 64, 195, 96);
+  ctx.stroke();
+
+  // Gentle stylized mouth accent at snout
+  ctx.strokeStyle = isRare ? 'rgba(8, 20, 44, 0.45)' : 'rgba(38, 52, 66, 0.36)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(240, 68);
+  ctx.lineTo(256, 65);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  fishBodyTextures[key] = tex;
+  return tex;
+}
+
+function createFishMesh(speciesId) {
+  const isRare = speciesId === 'nightGlow';
+  const group = new THREE.Group();
+  const model = new THREE.Group();
+  // Shift inner model so full head-to-tail length (-0.315..+0.200) is centered at local origin
+  model.position.set(0, -0.012, 0.0575);
+  group.add(model);
+
+  // Sculpted low-poly fish body (poles aligned to nose +Z and tail -Z for clean cross-section facets)
+  const bodyGeo = new THREE.SphereGeometry(1, 12, 10);
+  bodyGeo.rotateX(Math.PI / 2);
+  const pos = bodyGeo.attributes.position;
+  const uv = bodyGeo.attributes.uv;
+  const zLenHalf = 0.20;
+  const yMax = 0.084;
+  const xMax = 0.048;
+  for (let i = 0; i < pos.count; i++) {
+    const ux = pos.getX(i);
+    const uy = pos.getY(i);
+    const uz = pos.getZ(i);
+    // t = 0 at tail peduncle (-Z), t = 1 at snout (+Z)
+    const t = (uz + 1) * 0.5;
+    const taperY = THREE.MathUtils.lerp(0.28, 1.0, Math.pow(t, 0.56));
+    const taperX = THREE.MathUtils.lerp(0.24, 1.0, Math.pow(t, 0.64));
+    const nosePinch = 1.0 - 0.14 * Math.pow(Math.max(0, (t - 0.74) / 0.26), 2);
+    const archY = 0.006 * Math.sin(t * Math.PI);
+
+    const nx = ux * xMax * taperX * nosePinch;
+    const ny = uy * yMax * taperY * nosePinch + archY;
+    const nz = uz * zLenHalf;
+    pos.setXYZ(i, nx, ny, nz);
+
+    // Side-projected UVs: u = tail(0)..nose(1), v = belly(0)..back(1)
+    const uCoord = THREE.MathUtils.clamp((nz + zLenHalf) / (2 * zLenHalf), 0, 1);
+    const localHalfH = Math.max(0.014, Math.sqrt(Math.max(0, 1 - uz * uz)) * yMax * taperY * nosePinch);
+    const vCoord = THREE.MathUtils.clamp(((ny - archY) / localHalfH) * 0.5 + 0.5, 0, 1);
+    uv.setXY(i, uCoord, vCoord);
+  }
+  bodyGeo.computeVertexNormals();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: getFishBodyTexture(isRare),
+    color: 0xffffff,
+    emissive: isRare ? 0x154d84 : 0x162230,
+    emissiveIntensity: isRare ? 0.56 : 0.14,
+    roughness: isRare ? 0.26 : 0.30,
+    metalness: isRare ? 0.38 : 0.30,
+    flatShading: true
+  });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  model.add(body);
+
+  // Soft translucent stylized fin materials (dorsal/tail & delicate pectoral/anal)
+  const finMat = new THREE.MeshStandardMaterial({
+    color: isRare ? 0x4acbf8 : 0x64809a,
+    emissive: isRare ? 0x269ee0 : 0x101c28,
+    emissiveIntensity: isRare ? 0.78 : 0.10,
+    roughness: 0.42,
+    metalness: 0.12,
+    transparent: true,
+    opacity: isRare ? 0.88 : 0.86,
+    side: THREE.DoubleSide,
+    flatShading: true
+  });
+  const pecFinMat = new THREE.MeshStandardMaterial({
+    color: isRare ? 0x44c2f2 : 0x7692ab,
+    emissive: isRare ? 0x2292d4 : 0x101a24,
+    emissiveIntensity: isRare ? 0.64 : 0.08,
+    roughness: 0.46,
+    metalness: 0.10,
+    transparent: true,
+    opacity: isRare ? 0.82 : 0.76,
+    side: THREE.DoubleSide,
+    flatShading: true
+  });
+
+  // Swept dorsal fin tucked smoothly into dorsal ridge
+  const dorsalShape = new THREE.Shape();
+  dorsalShape.moveTo(0.0, 0.0);
+  dorsalShape.lineTo(-0.045, 0.068);
+  dorsalShape.lineTo(-0.132, 0.036);
+  dorsalShape.lineTo(-0.145, -0.016);
+  dorsalShape.closePath();
+  const dorsalGeo = new THREE.ShapeGeometry(dorsalShape);
+  dorsalGeo.rotateY(-Math.PI / 2);
+  const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+  dorsal.position.set(0, 0.058, 0.052);
+  model.add(dorsal);
+
+  // Small ventral / anal fin for clean fish silhouette
+  const analShape = new THREE.Shape();
+  analShape.moveTo(0, 0);
+  analShape.lineTo(-0.044, -0.036);
+  analShape.lineTo(-0.084, -0.008);
+  analShape.closePath();
+  const analGeo = new THREE.ShapeGeometry(analShape);
+  analGeo.rotateY(-Math.PI / 2);
+  const analFin = new THREE.Mesh(analGeo, pecFinMat);
+  analFin.position.set(0, -0.040, -0.044);
+  model.add(analFin);
+
+  // Forked tail fin (animated pivot tucked cleanly into tail peduncle)
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0, -0.185);
+  const tailShape = new THREE.Shape();
+  tailShape.moveTo(0.014, 0.015);
+  tailShape.lineTo(-0.130, 0.088);
+  tailShape.lineTo(-0.072, 0.0);
+  tailShape.lineTo(-0.130, -0.088);
+  tailShape.lineTo(0.014, -0.015);
+  tailShape.closePath();
+  const tailGeo = new THREE.ShapeGeometry(tailShape);
+  tailGeo.rotateY(-Math.PI / 2);
+  const tailMesh = new THREE.Mesh(tailGeo, finMat);
+  tailPivot.add(tailMesh);
+  model.add(tailPivot);
+
+  // Sleek low-poly fan-shaped pectoral fins (swept back behind gill, never blocky squares)
+  const pecShape = new THREE.Shape();
+  pecShape.moveTo(0.0, 0.008);
+  pecShape.lineTo(-0.048, 0.014);
+  pecShape.lineTo(-0.082, -0.014);
+  pecShape.lineTo(-0.054, -0.032);
+  pecShape.lineTo(0.0, -0.010);
+  pecShape.closePath();
+  const pecGeo = new THREE.ShapeGeometry(pecShape);
+  pecGeo.rotateY(-Math.PI / 2);
+  for (const side of [-1, 1]) {
+    const pec = new THREE.Mesh(pecGeo, pecFinMat);
+    pec.position.set(side * 0.036, -0.020, 0.068);
+    pec.rotation.set(0.06, -side * 0.36, side * 0.22);
+    model.add(pec);
+  }
+
+  // Glossy eyes seated cleanly on sculpted head
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({
+    color: isRare ? 0xaef0ff : 0xf2f4f7,
+    emissive: isRare ? 0x4cc9f0 : 0x000000,
+    emissiveIntensity: isRare ? 0.45 : 0,
+    roughness: 0.25
+  });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0c1118 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 8), eyeWhiteMat);
+    eye.position.set(side * 0.029, 0.016, 0.132);
+    model.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 6, 6), pupilMat);
+    pupil.position.set(side * 0.039, 0.017, 0.137);
+    model.add(pupil);
+  }
+
+  // Subtle glowing spots seated flush along sculpted flank for night rare fish
+  if (isRare) {
+    const spotMat = new THREE.MeshBasicMaterial({ color: 0x8ae8ff });
+    for (let s = 0; s < 5; s++) {
+      const sz = 0.075 - s * 0.044;
+      const uz = sz / zLenHalf;
+      const t = (uz + 1) * 0.5;
+      const rCross = Math.sqrt(Math.max(0, 1 - uz * uz));
+      const taperX = THREE.MathUtils.lerp(0.24, 1.0, Math.pow(t, 0.64));
+      const nosePinch = 1.0 - 0.14 * Math.pow(Math.max(0, (t - 0.74) / 0.26), 2);
+      const surfX = xMax * rCross * taperX * nosePinch;
+      for (const side of [-1, 1]) {
+        const spot = new THREE.Mesh(new THREE.SphereGeometry(0.0058, 6, 6), spotMat);
+        spot.position.set(side * (surfX - 0.001), 0.010 + 0.006 * Math.sin(s * 1.1), sz);
+        model.add(spot);
+      }
+    }
+    const glow = new THREE.PointLight(0x52cfff, 0.85, 2.4);
+    model.add(glow);
+  }
+
+  group.userData.tailPivot = tailPivot;
+  group.userData.isRare = isRare;
+  group.userData.baseLength = 0.515;
+  group.userData.baseHeight = 0.22;
+  group.userData.mouthLocal = new THREE.Vector3(0, -0.014, 0.258);
+  group.userData.tailLocal = new THREE.Vector3(0, -0.012, -0.2575);
+  return group;
+}
+
+function getFishShowcaseLayout(isRare, baseLength = 0.515, baseHeight = 0.22, lengthCm = null) {
+  const aspect = Math.max(0.35, camera.aspect || (window.innerWidth / Math.max(1, window.innerHeight)));
+  const wideT = THREE.MathUtils.smoothstep(aspect, 0.55, 1.45);
+  // Real physical fish length in meters, with modest readability boost while staying proportional to bucket/radio
+  const realLenM = (lengthCm ? lengthCm : (isRare ? 36.0 : 19.5)) * 0.01;
+  const displayBoost = isRare ? 1.24 : 1.32;
+  const desiredLenM = realLenM * displayBoost;
+  // Cap vertical hanging length so tall trophy fish never clip UI/bottom buttons on any viewport
+  const refDist = THREE.MathUtils.lerp(1.92, 1.96, wideT);
+  const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+  const frustumH = 2 * refDist * Math.tan(vFovRad * 0.5);
+  const maxHangLenM = frustumH * (wideT > 0.5 ? 0.34 : 0.26);
+  const clampedLenM = Math.min(desiredLenM, maxHangLenM);
+  const scale = clampedLenM / baseLength;
+  const lineDrop = THREE.MathUtils.lerp(0.23, 0.19, wideT) * (isRare ? 0.88 : 1.0);
+  return { scale, lineDrop, actualLenM: baseLength * scale, realLenM, wideT };
+}
+
+let activeFishMesh = null;
+let fishHangPivot = null;
+const fishShowcaseLight = new THREE.PointLight(0xfff0d8, 0.0, 3.2);
+fishShowcaseLight.position.set(0.14, 0.22, -1.45);
+camera.add(fishShowcaseLight);
+
+// Surface-struggling fish visible during reeling (calibrated ~24 cm real scale)
+const reelingFishGroup = createFishMesh('silver');
+reelingFishGroup.scale.setScalar(0.24 / reelingFishGroup.userData.baseLength);
+reelingFishGroup.visible = false;
+scene.add(reelingFishGroup);
+
+/* ==========================================================================
+   12. WebAudio Procedural Radio (3 Warm Stations) + Lake Ambience + SFX
+   ========================================================================== */
+const audio = {
+  ctx: null,
+  master: null,
+  radioBus: null,
+  radioGain: null,
+  duckGain: null,
+  radioNoiseGain: null,
+  waterGain: null,
+  cricketGain: null,
+  sfxGain: null,
+  delayNode: null,
+  schedulerId: null,
+  step: 0,
+  duckTarget: 1.0,
+  ambienceStarted: false,
+  cricketTimer: 0
+};
+
+function ensureAudioContext() {
+  if (audio.ctx) {
+    if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+    return audio.ctx;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    const ctx = new AC();
+    audio.ctx = ctx;
+
+    audio.master = ctx.createGain();
+    audio.master.gain.value = 0.92;
+    audio.master.connect(ctx.destination);
+
+    // Warm vintage radio filter chain (muffled lowpass + gentle mid warmth)
+    audio.radioBus = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2150;
+    lp.Q.value = 0.7;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 145;
+
+    // Gentle echo warmth for piano/oldies/jazz
+    const delay = ctx.createDelay(0.6);
+    delay.delayTime.value = 0.28;
+    const delayFb = ctx.createGain();
+    delayFb.gain.value = 0.22;
+    const delayWet = ctx.createGain();
+    delayWet.gain.value = 0.18;
+    delay.connect(delayFb);
+    delayFb.connect(delay);
+    delay.connect(delayWet);
+
+    audio.radioGain = ctx.createGain();
+    audio.radioGain.gain.value = 0.0;
+    audio.duckGain = ctx.createGain();
+    audio.duckGain.gain.value = 1.0;
+
+    audio.radioBus.connect(hp);
+    hp.connect(lp);
+    lp.connect(audio.radioGain);
+    lp.connect(delay);
+    delayWet.connect(audio.radioGain);
+    audio.radioGain.connect(audio.duckGain);
+    audio.duckGain.connect(audio.master);
+
+    // Subtle analog radio static floor
+    const noiseBuf = createNoiseBuffer(ctx, 2.0);
+    const radioNoise = ctx.createBufferSource();
+    radioNoise.buffer = noiseBuf;
+    radioNoise.loop = true;
+    const rNoiseFilter = ctx.createBiquadFilter();
+    rNoiseFilter.type = 'bandpass';
+    rNoiseFilter.frequency.value = 1400;
+    rNoiseFilter.Q.value = 0.8;
+    audio.radioNoiseGain = ctx.createGain();
+    audio.radioNoiseGain.gain.value = 0.012;
+    radioNoise.connect(rNoiseFilter);
+    rNoiseFilter.connect(audio.radioNoiseGain);
+    audio.radioNoiseGain.connect(audio.radioGain);
+    radioNoise.start();
+
+    // Soft lapping water ambience
+    const waterSrc = ctx.createBufferSource();
+    waterSrc.buffer = createNoiseBuffer(ctx, 4.0, true);
+    waterSrc.loop = true;
+    const waterLP = ctx.createBiquadFilter();
+    waterLP.type = 'lowpass';
+    waterLP.frequency.value = 420;
+    const waterLFO = ctx.createOscillator();
+    waterLFO.frequency.value = 0.18;
+    const waterLFOGain = ctx.createGain();
+    waterLFOGain.gain.value = 150;
+    waterLFO.connect(waterLFOGain);
+    waterLFOGain.connect(waterLP.frequency);
+    waterLFO.start();
+
+    audio.waterGain = ctx.createGain();
+    audio.waterGain.gain.value = 0.0;
+    waterSrc.connect(waterLP);
+    waterLP.connect(audio.waterGain);
+    audio.waterGain.connect(audio.master);
+    waterSrc.start();
+
+    audio.cricketGain = ctx.createGain();
+    audio.cricketGain.gain.value = 0.04;
+    audio.cricketGain.connect(audio.master);
+
+    audio.sfxGain = ctx.createGain();
+    audio.sfxGain.gain.value = 0.48;
+    audio.sfxGain.connect(audio.master);
+
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  } catch (_) {
+    return null;
+  }
+}
+
+function createNoiseBuffer(ctx, seconds, brown = false) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const white = Math.random() * 2 - 1;
+    if (brown) {
+      last = (last + 0.028 * white) / 1.028;
+      data[i] = last * 3.2;
+    } else {
+      data[i] = white * 0.5;
+    }
+  }
+  return buf;
+}
+
+function startAmbienceIfReady() {
+  if (audio.ambienceStarted) return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  audio.ambienceStarted = true;
+  const now = ctx.currentTime;
+  audio.waterGain.gain.cancelScheduledValues(now);
+  audio.waterGain.gain.setTargetAtTime(0.09, now, 1.2);
+}
+
+function syncRadioAudioGain(immediate = false) {
+  if (!audio.ctx || !audio.radioGain) return;
+  const now = audio.ctx.currentTime;
+  const vol = radioState.customGain !== null
+    ? radioState.customGain
+    : VOLUME_LEVELS[radioState.volumeIndex].gain;
+  const target = radioState.on ? vol : 0.0;
+  audio.radioGain.gain.cancelScheduledValues(now);
+  if (immediate) {
+    audio.radioGain.gain.setValueAtTime(target, now);
+  } else {
+    audio.radioGain.gain.setTargetAtTime(target, now, 0.14);
+  }
+}
+
+function setMusicDucking(ducked) {
+  audio.duckTarget = ducked ? 0.25 : 1.0;
+  if (!audio.ctx || !audio.duckGain) return;
+  const now = audio.ctx.currentTime;
+  audio.duckGain.gain.cancelScheduledValues(now);
+  audio.duckGain.gain.setTargetAtTime(audio.duckTarget, now, ducked ? 0.18 : 0.65);
+}
+
+// Soft warm note synth helpers
+function midiToFreq(m) {
+  return 440 * Math.pow(2, (m - 69) / 12);
+}
+
+function playWarmPiano(midi, dur, vel = 0.16, timeOffset = 0) {
+  if (!audio.ctx) return;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime + timeOffset;
+  const freq = midiToFreq(midi);
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vel, t + 0.028);
+  g.gain.exponentialRampToValueAtTime(vel * 0.42, t + dur * 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(audio.radioBus);
+
+  const o1 = ctx.createOscillator();
+  o1.type = 'sine';
+  o1.frequency.value = freq;
+  o1.connect(g);
+
+  const o2 = ctx.createOscillator();
+  o2.type = 'sine';
+  o2.frequency.value = freq * 2;
+  const g2 = ctx.createGain();
+  g2.gain.setValueAtTime(vel * 0.22, t);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.45);
+  o2.connect(g2);
+  g2.connect(audio.radioBus);
+
+  o1.start(t); o1.stop(t + dur + 0.05);
+  o2.start(t); o2.stop(t + dur * 0.5 + 0.05);
+}
+
+function playOldiesTone(midi, dur, vel = 0.14, vibrato = true) {
+  if (!audio.ctx) return;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime;
+  const freq = midiToFreq(midi);
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vel, t + 0.075);
+  g.gain.setValueAtTime(vel * 0.85, t + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(audio.radioBus);
+
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+
+  if (vibrato) {
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.1;
+    const lg = ctx.createGain();
+    lg.gain.value = freq * 0.0065;
+    lfo.connect(lg);
+    lg.connect(osc.frequency);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.05);
+  }
+  osc.connect(g);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+function playUprightBass(midi, dur, vel = 0.22) {
+  if (!audio.ctx) return;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime;
+  const freq = midiToFreq(midi);
+
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(620, t);
+  lp.frequency.exponentialRampToValueAtTime(190, t + dur);
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vel, t + 0.018);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+  osc.connect(lp);
+  lp.connect(g);
+  g.connect(audio.radioBus);
+  osc.start(t);
+  osc.stop(t + dur + 0.04);
+}
+
+function playBrushDrum(vel = 0.045) {
+  if (!audio.ctx) return;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, 0.14);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 2800;
+  bp.Q.value = 1.1;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vel, t + 0.018);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(audio.radioBus);
+  src.start(t);
+  src.stop(t + 0.14);
+}
+
+function playTuningStatic() {
+  if (!audio.ctx || !radioState.on) return;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, 0.22);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(900, t);
+  bp.frequency.exponentialRampToValueAtTime(2200, t + 0.16);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.11, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(audio.radioGain);
+  src.start(t);
+  src.stop(t + 0.22);
+}
+
+// 3 Original Cozy Procedural Radio Compositions
+const PIANO_CHORDS = [
+  [53, 57, 60, 64], // Fmaj7
+  [50, 53, 57, 62], // Dm7
+  [46, 53, 57, 60], // Bbmaj7
+  [48, 52, 57, 60]  // C6
+];
+const PIANO_MEL = [69, null, 72, 69, 67, null, 65, null, 64, 65, 67, null, 69, null, 67, null];
+
+const OLDIES_BASS = [48, 48, 45, 45, 41, 41, 43, 43];
+const OLDIES_CHORDS = [
+  [55, 60, 64], [55, 60, 64],
+  [52, 57, 60], [52, 57, 60],
+  [53, 57, 60], [53, 57, 60],
+  [50, 55, 59], [50, 55, 59]
+];
+const OLDIES_MEL = [64, 67, 69, 67, 64, null, 60, 62, 64, 62, 60, 57, 62, null, 59, null];
+
+const JAZZ_WALK = [50, 53, 55, 57, 55, 53, 52, 50, 48, 52, 55, 57, 55, 53, 52, 51];
+const JAZZ_VOICINGS = [
+  [60, 64, 65, 69], // Dm9
+  [59, 64, 65, 69], // G13
+  [59, 62, 64, 67], // Cmaj9
+  [58, 61, 64, 67]  // A7b9
+];
+
+function startRadioScheduler() {
+  if (audio.schedulerId) clearInterval(audio.schedulerId);
+  audio.step = 0;
+  audio.schedulerId = setInterval(() => {
+    if (!radioState.on || !audio.ctx || audio.ctx.state !== 'running') return;
+    const s = audio.step++;
+    if (radioState.station === 0) {
+      // Station 0: Gentle Piano (slow arpeggio + lyrical melody)
+      const chord = PIANO_CHORDS[Math.floor(s / 4) % PIANO_CHORDS.length];
+      const arpNote = chord[s % 4];
+      playWarmPiano(arpNote, 2.3, 0.11);
+      if (s % 4 === 0) playWarmPiano(chord[0] - 12, 3.0, 0.10, 0.02);
+      const mel = PIANO_MEL[s % PIANO_MEL.length];
+      if (mel !== null) playWarmPiano(mel, 1.9, 0.14, 0.05);
+    } else if (radioState.station === 1) {
+      // Station 1: Nostalgic Oldies (warm vibrato lead + soft bass)
+      const bar = Math.floor(s / 2) % OLDIES_BASS.length;
+      if (s % 2 === 0) {
+        playUprightBass(OLDIES_BASS[bar], 1.1, 0.16);
+        const ch = OLDIES_CHORDS[bar];
+        ch.forEach((n, idx) => playWarmPiano(n, 1.25, 0.065, idx * 0.025));
+      }
+      const mel = OLDIES_MEL[s % OLDIES_MEL.length];
+      if (mel !== null) playOldiesTone(mel, 1.05, 0.13, true);
+    } else {
+      // Station 2: Late Night Jazz (walking bass + soft chords + brush drums)
+      const bass = JAZZ_WALK[s % JAZZ_WALK.length];
+      playUprightBass(bass, 0.62, 0.21);
+      if (s % 2 === 1) playBrushDrum(0.05);
+      else playBrushDrum(0.024);
+      if (s % 4 === 0 || (s % 4 === 2 && Math.random() > 0.35)) {
+        const v = JAZZ_VOICINGS[Math.floor(s / 4) % JAZZ_VOICINGS.length];
+        v.forEach((n, idx) => playWarmPiano(n, 1.4, 0.06, idx * 0.02));
+      }
+    }
+  }, 620);
+}
+
+// Night cricket chirp (subtle & organic)
+function playCricketChirp() {
+  if (!audio.ctx || audio.ctx.state !== 'running' || !audio.ambienceStarted) return;
+  const nightLevel = THREE.MathUtils.smoothstep(timeOfDay, 0.25, 0.92);
+  if (nightLevel < 0.05) return;
+  const ctx = audio.ctx;
+  const baseT = ctx.currentTime;
+  const pulses = 2 + Math.floor(Math.random() * 2);
+  const baseFreq = 3950 + Math.random() * 320;
+  for (let i = 0; i < pulses; i++) {
+    const t = baseT + i * 0.075;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = baseFreq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.022 * nightLevel, t + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+    osc.connect(g);
+    g.connect(audio.cricketGain);
+    osc.start(t);
+    osc.stop(t + 0.06);
+  }
+}
+
+// Soft Foley SFX
+function playSfx(type) {
+  if (!audio.ctx || audio.ctx.state !== 'running') return;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime;
+  if (type === 'click') {
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620, t);
+    osc.frequency.exponentialRampToValueAtTime(210, t + 0.035);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    osc.connect(g); g.connect(audio.sfxGain);
+    osc.start(t); osc.stop(t + 0.045);
+  } else if (type === 'plop' || type === 'bite') {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const startF = type === 'bite' ? 320 : 250;
+    const endF = type === 'bite' ? 140 : 490;
+    osc.frequency.setValueAtTime(startF, t);
+    osc.frequency.exponentialRampToValueAtTime(endF, t + 0.14);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(type === 'bite' ? 0.24 : 0.18, t + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+    osc.connect(g); g.connect(audio.sfxGain);
+    osc.start(t); osc.stop(t + 0.21);
+  } else if (type === 'swoosh') {
+    const src = ctx.createBufferSource();
+    src.buffer = createNoiseBuffer(ctx, 0.25);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(420, t);
+    bp.frequency.exponentialRampToValueAtTime(1150, t + 0.18);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.12, t + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    src.connect(bp); bp.connect(g); g.connect(audio.sfxGain);
+    src.start(t); src.stop(t + 0.24);
+  } else if (type === 'reel') {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 1280 + Math.random() * 140;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.032, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+    osc.connect(g); g.connect(audio.sfxGain);
+    osc.start(t); osc.stop(t + 0.026);
+  } else if (type === 'catch') {
+    [60, 64, 67, 72].forEach((m, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = midiToFreq(m);
+      const g = ctx.createGain();
+      const nt = t + i * 0.095;
+      g.gain.setValueAtTime(0.0001, nt);
+      g.gain.linearRampToValueAtTime(0.12, nt + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, nt + 0.85);
+      osc.connect(g); g.connect(audio.sfxGain);
+      osc.start(nt); osc.stop(nt + 0.9);
+    });
+  }
+}
+
+/* ==========================================================================
+   13. Radio Control Helpers & UI Feedback
+   ========================================================================== */
+let whisperTimeout = null;
+const whisperEl = document.getElementById('whisper');
+function showWhisper(msg, ms = 2200) {
+  whisperEl.textContent = msg;
+  whisperEl.classList.add('show');
+  if (whisperTimeout) clearTimeout(whisperTimeout);
+  whisperTimeout = setTimeout(() => whisperEl.classList.remove('show'), ms);
+}
+
+function markRadioInteracted() {
+  if (!radioState.interacted) {
+    radioState.interacted = true;
+    document.getElementById('radio-hint').classList.add('faded');
+  }
+}
+
+function setRadioOn(nextOn, silent = false) {
+  markRadioInteracted();
+  ensureAudioContext();
+  startAmbienceIfReady();
+  radioState.on = Boolean(nextOn);
+  if (radioState.on && !audio.schedulerId) startRadioScheduler();
+  syncRadioAudioGain();
+  updateRadioVisuals();
+  if (!silent) {
+    playSfx('click');
+    const st = STATIONS[radioState.station];
+    showWhisper(radioState.on ? `收音機開啟 · ${st.freq} ${st.name}` : '收音機已關閉');
+  }
+}
+
+function setRadioStation(index, silent = false) {
+  markRadioInteracted();
+  ensureAudioContext();
+  radioState.station = ((Math.floor(index) % STATIONS.length) + STATIONS.length) % STATIONS.length;
+  updateRadioVisuals();
+  if (!silent) {
+    playSfx('click');
+    playTuningStatic();
+    const st = STATIONS[radioState.station];
+    showWhisper(`${st.freq} · ${st.name}`);
+  }
+  return radioState.station;
+}
+
+function setRadioVolume(v, silent = false) {
+  markRadioInteracted();
+  ensureAudioContext();
+  if (typeof v === 'number' && !Number.isNaN(v)) {
+    if (v === 0 || v === 1 || v === 2) {
+      radioState.volumeIndex = v;
+      radioState.customGain = null;
+    } else if (v > 0 && v < 1) {
+      radioState.customGain = THREE.MathUtils.clamp(v, 0.05, 1.0);
+      radioState.volumeIndex = v < 0.38 ? 0 : (v < 0.72 ? 1 : 2);
+    } else {
+      radioState.volumeIndex = ((Math.floor(v) % 3) + 3) % 3;
+      radioState.customGain = null;
+    }
+  }
+  syncRadioAudioGain();
+  updateRadioVisuals();
+  if (!silent) {
+    playSfx('click');
+    showWhisper(`音量：${VOLUME_LEVELS[radioState.volumeIndex].label}`);
+  }
+  return radioState.volumeIndex;
+}
+
+/* ==========================================================================
+   14. Core Fishing State Machine
+   ========================================================================== */
+const fishLoop = {
+  state: 'idle', // idle | charging | casting | waiting | bite | reeling | caught
+  holdingAction: false,
+  activeActionPointerId: null,
+  caughtAwaitRelease: false,
+  caughtSuppressClick: false,
+  charge: 0,
+  castTime: 0,
+  castDur: 0.85,
+  castStart: new THREE.Vector3(),
+  castTarget: new THREE.Vector3(0, 0, -9.2),
+  bobberPos: new THREE.Vector3(0, 0, -9.2),
+  bobberDip: 0,
+  quietWaitSeconds: 0,
+  waitTimer: 0,
+  nextBiteIn: 10,
+  nextNudgeIn: 3.5,
+  nudgeAnim: 0,
+  biteTimer: 0,
+  biteWindow: 5.5,
+  reelProgress: 0,
+  tension: 0,
+  thrashTimer: 1.4,
+  thrashing: false,
+  reelSoundTimer: 0,
+  vibeTimer: 0,
+  caughtFish: null,
+  catchAnim: 0,
+  catchStartPos: new THREE.Vector3(),
+  rodPitch: 0,
+  rodYaw: 0,
+  rodBendY: -0.04,
+  rodBendX: 0
+};
+
+const actionBtn = document.getElementById('action-btn');
+const actionLabel = document.getElementById('action-label');
+const lineGauge = document.getElementById('line-gauge');
+const tensionLinePath = document.getElementById('tension-line-path');
+const tensionLineShadow = document.getElementById('tension-line-shadow');
+const tensionKnot = document.getElementById('tension-knot');
+const tensionSparks = document.getElementById('tension-sparks');
+const progressRopeFill = document.getElementById('progress-rope-fill');
+const progressKnot = document.getElementById('progress-knot');
+const catchCard = document.getElementById('catch-card');
+
+function vibrate(pattern) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch (_) {}
+}
+
+function setTensionLine(ratio, color, danger) {
+  const r = THREE.MathUtils.clamp(ratio, 0, 1);
+  // Slack hangs down (y=28), pulls taut and bows slightly upward under high strain (y=12)
+  const ctrlY = 28 - r * 16;
+  const d = `M 12 19 Q 92 ${ctrlY.toFixed(1)} 172 19`;
+  tensionLinePath.setAttribute('d', d);
+  tensionLineShadow.setAttribute('d', d);
+  tensionLinePath.setAttribute('stroke', color);
+  // Knot rides along the quadratic Bezier curve from left (t=0.08) to right (t=0.92)
+  const t = 0.08 + r * 0.84;
+  const inv = 1 - t;
+  const kx = inv * inv * 12 + 2 * inv * t * 92 + t * t * 172;
+  const ky = inv * inv * 19 + 2 * inv * t * ctrlY + t * t * 19;
+  tensionKnot.setAttribute('transform', `translate(${kx.toFixed(1)}, ${ky.toFixed(1)})`);
+  tensionSparks.setAttribute('opacity', danger ? '1' : '0');
+}
+
+function setProgressRope(ratio) {
+  const r = THREE.MathUtils.clamp(ratio, 0, 1);
+  const x = 18 + r * 148;
+  progressRopeFill.setAttribute('x2', x.toFixed(1));
+  progressKnot.setAttribute('transform', `translate(${x.toFixed(1)}, 37)`);
+}
+
+let lastActionUIState = '';
+function updateActionUI() {
+  const st = fishLoop.state;
+  const stateChanged = st !== lastActionUIState;
+  if (stateChanged) {
+    lastActionUIState = st;
+    actionBtn.className = `state-${st}`;
+  }
+  if (st === 'idle') {
+    if (stateChanged) {
+      actionLabel.textContent = '拋竿';
+      actionBtn.style.setProperty('--charge', '0');
+      lineGauge.className = '';
+      setTensionLine(0, '#efe2c4', false);
+      setProgressRope(0);
+    }
+  } else if (st === 'charging') {
+    if (stateChanged) {
+      actionLabel.textContent = '放開拋竿';
+      lineGauge.className = 'visible mode-charge';
+      setProgressRope(0);
+    }
+    const c = THREE.MathUtils.clamp(fishLoop.charge, 0, 1);
+    actionBtn.style.setProperty('--charge', c.toFixed(3));
+    setTensionLine(c, '#edd49c', false);
+  } else if (st === 'casting') {
+    if (stateChanged) {
+      actionLabel.textContent = '拋竿中';
+      actionBtn.style.setProperty('--charge', '0');
+      lineGauge.className = '';
+    }
+  } else if (st === 'waiting') {
+    if (stateChanged) {
+      actionLabel.textContent = '等魚中…';
+      actionBtn.style.setProperty('--charge', '0');
+      lineGauge.className = '';
+    }
+  } else if (st === 'bite') {
+    if (stateChanged) {
+      actionLabel.textContent = '拉竿！';
+      actionBtn.style.setProperty('--charge', '0');
+      lineGauge.className = '';
+    }
+  } else if (st === 'reeling') {
+    if (stateChanged) {
+      actionLabel.textContent = '按住收線';
+      actionBtn.style.setProperty('--charge', '0');
+    }
+    const danger = fishLoop.tension > 0.72;
+    lineGauge.className = danger ? 'visible mode-reel danger' : 'visible mode-reel';
+    const lineCol = danger
+      ? '#e84530'
+      : (fishLoop.thrashing ? '#f0a64c' : '#efe2c4');
+    setTensionLine(fishLoop.tension, lineCol, danger);
+    setProgressRope(fishLoop.reelProgress);
+  } else if (st === 'caught') {
+    if (stateChanged) {
+      actionLabel.textContent = '收下漁獲';
+      actionBtn.style.setProperty('--charge', '0');
+      lineGauge.className = '';
+    }
+  }
+}
+
+let caughtSuppressTimer = 0;
+function clearCaughtClickSuppression() {
+  fishLoop.caughtSuppressClick = false;
+  if (caughtSuppressTimer) {
+    clearTimeout(caughtSuppressTimer);
+    caughtSuppressTimer = 0;
+  }
+}
+
+function armCaughtClickSuppression() {
+  clearCaughtClickSuppression();
+  fishLoop.caughtSuppressClick = true;
+  caughtSuppressTimer = setTimeout(() => {
+    fishLoop.caughtSuppressClick = false;
+    caughtSuppressTimer = 0;
+  }, 80);
+}
+
+function clearCaughtFish() {
+  if (fishHangPivot) {
+    scene.remove(fishHangPivot);
+    fishHangPivot = null;
+  }
+  if (activeFishMesh) {
+    scene.remove(activeFishMesh);
+    activeFishMesh = null;
+  }
+  fishShowcaseLight.intensity = 0;
+  catchCard.classList.remove('show');
+}
+
+function scheduleNextBite() {
+  // Natural unfixed waiting duration (6.5s - 20s)
+  fishLoop.waitTimer = 0;
+  fishLoop.nextBiteIn = 6.5 + Math.random() * 13.5;
+  fishLoop.nextNudgeIn = 2.2 + Math.random() * 4.2;
+}
+
+function exitRadioCloseup() {
+  if (!camState.radioCloseup) return;
+  camState.radioCloseup = false;
+  camera.position.copy(DEFAULT_CAM_POS);
+  rodRoot.visible = true;
+}
+
+function launchCast(power01 = 0.55) {
+  exitRadioCloseup();
+  clearCaughtFish();
+  const clampedYaw = THREE.MathUtils.clamp(camState.yaw, -0.42, 0.42);
+  const dist = THREE.MathUtils.lerp(6.8, 12.6, THREE.MathUtils.clamp(power01, 0.15, 1.0));
+  fishLoop.castTarget.set(
+    -Math.sin(clampedYaw) * dist + (Math.random() - 0.5) * 0.35,
+    0,
+    -Math.cos(clampedYaw) * dist
+  );
+  fishLoop.castStart.copy(rodTipWorld);
+  fishLoop.castTime = 0;
+  fishLoop.castDur = 0.72 + power01 * 0.24;
+  fishLoop.state = 'casting';
+  fishLoop.holdingAction = false;
+  fishLoop.activeActionPointerId = null;
+  fishLoop.caughtAwaitRelease = false;
+  fishLoop.caughtFish = null;
+  clearCaughtClickSuppression();
+  fishLoop.quietWaitSeconds = 0;
+  playSfx('swoosh');
+  updateActionUI();
+}
+
+function enterWaiting() {
+  fishLoop.state = 'waiting';
+  fishLoop.bobberPos.copy(fishLoop.castTarget);
+  fishLoop.bobberDip = 0;
+  spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.25);
+  spawnSplash(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 0.85);
+  playSfx('plop');
+  scheduleNextBite();
+  setMusicDucking(false);
+  updateActionUI();
+}
+
+function enterBite() {
+  if (fishLoop.state === 'idle' || fishLoop.state === 'charging' || fishLoop.state === 'caught') {
+    clearCaughtFish();
+    fishLoop.caughtAwaitRelease = false;
+    fishLoop.caughtFish = null;
+    clearCaughtClickSuppression();
+    fishLoop.bobberPos.set(0, 0, -9.2);
+  } else if (fishLoop.state === 'casting') {
+    fishLoop.bobberPos.copy(fishLoop.castTarget);
+  }
+  fishLoop.state = 'bite';
+  fishLoop.biteTimer = 0;
+  fishLoop.biteWindow = 5.8;
+  fishLoop.bobberDip = 0.13;
+  spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.45);
+  spawnSplash(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.0);
+  playSfx('bite');
+  vibrate([75, 45, 120]);
+  setMusicDucking(true);
+  updateActionUI();
+}
+
+function enterReeling() {
+  fishLoop.state = 'reeling';
+  fishLoop.reelProgress = 0.14;
+  fishLoop.tension = 0.22;
+  fishLoop.thrashing = false;
+  fishLoop.thrashTimer = 1.1 + Math.random() * 1.4;
+  spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.3);
+  spawnSplash(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.05);
+  playSfx('plop');
+  vibrate(45);
+  updateActionUI();
+}
+
+function rollFishCatch() {
+  // Quiet waiting silently lifts rare night fish odds; deeper night also boosts rare chance
+  const nightBoost = THREE.MathUtils.smoothstep(timeOfDay, 0.35, 0.95) * 0.34;
+  const patienceBoost = Math.min(0.18, fishLoop.quietWaitSeconds * 0.0045);
+  const rareChance = 0.08 + nightBoost + patienceBoost;
+  const sp = Math.random() < rareChance ? SPECIES.nightGlow : SPECIES.silver;
+
+  const t = Math.pow(Math.random(), 0.85);
+  const length = Number((sp.lenRange[0] + t * (sp.lenRange[1] - sp.lenRange[0])).toFixed(1));
+  const weight = Math.round(sp.weightRange[0] + (t * 0.78 + Math.random() * 0.22) * (sp.weightRange[1] - sp.weightRange[0]));
+
+  const rec = collection[sp.id];
+  const isNewRecord = weight > rec.maxWeight;
+  rec.count += 1;
+  if (isNewRecord) rec.maxWeight = weight;
+  saveCollection(collection);
+  renderCollectionUI();
+
+  return { species: sp, length, weight, isNewRecord };
+}
+
+function enterCaught() {
+  const wasHolding = fishLoop.holdingAction;
+  fishLoop.state = 'caught';
+  fishLoop.holdingAction = false;
+  fishLoop.caughtAwaitRelease = wasHolding;
+  if (!wasHolding) fishLoop.activeActionPointerId = null;
+  clearCaughtClickSuppression();
+  const result = rollFishCatch();
+  fishLoop.caughtFish = result;
+  fishLoop.catchAnim = 0;
+  fishLoop.caughtElapsed = 0;
+  fishLoop.dripTimer = 0.04;
+  fishLoop.catchStartPos.set(fishLoop.bobberPos.x, 0.04, Math.min(-2.8, fishLoop.bobberPos.z));
+
+  clearCaughtFish();
+  fishHangPivot = new THREE.Group();
+  fishHangPivot.position.copy(fishLoop.catchStartPos);
+  activeFishMesh = createFishMesh(result.species.id);
+  const initLayout = getFishShowcaseLayout(
+    result.species.rare,
+    activeFishMesh.userData.baseLength,
+    activeFishMesh.userData.baseHeight,
+    result.length
+  );
+  activeFishMesh.scale.setScalar(initLayout.scale);
+  activeFishMesh.rotation.order = 'YXZ';
+  // Orient nose (+Z) straight UP (+Y), left flank facing camera (+Z), dorsal fin pointing left (-X) away from right-side rod
+  activeFishMesh.rotation.set(-Math.PI / 2, Math.PI / 2, 0);
+  const mouthOff = activeFishMesh.userData.mouthLocal.clone()
+    .multiplyScalar(initLayout.scale)
+    .applyQuaternion(activeFishMesh.quaternion);
+  activeFishMesh.position.copy(mouthOff).negate();
+  fishHangPivot.add(activeFishMesh);
+  scene.add(fishHangPivot);
+  reelingFishGroup.visible = false;
+
+  spawnRipple(fishLoop.catchStartPos.x, fishLoop.catchStartPos.z, 1.5);
+  spawnSplash(fishLoop.catchStartPos.x, fishLoop.catchStartPos.z, 1.35);
+  playSfx('catch');
+  vibrate([55, 40, 55, 40, 140]);
+  setMusicDucking(false);
+
+  // Update catch card
+  const tagEl = document.getElementById('catch-tag');
+  tagEl.textContent = result.species.tag;
+  tagEl.className = 'catch-tag' + (result.species.rare ? ' rare' : '');
+  document.getElementById('catch-name').textContent = result.species.name;
+  document.getElementById('catch-len').textContent = `${result.length} cm`;
+  document.getElementById('catch-weight').textContent = result.weight >= 1000
+    ? `${(result.weight / 1000).toFixed(2)} kg`
+    : `${result.weight} g`;
+  document.getElementById('catch-record').textContent = result.isNewRecord ? '新重量紀錄' : '';
+  catchCard.classList.add('show');
+
+  updateActionUI();
+}
+
+function returnToIdle() {
+  clearCaughtFish();
+  fishLoop.state = 'idle';
+  fishLoop.holdingAction = false;
+  fishLoop.activeActionPointerId = null;
+  fishLoop.caughtAwaitRelease = false;
+  fishLoop.caughtFish = null;
+  clearCaughtClickSuppression();
+  fishLoop.charge = 0;
+  fishLoop.bobberDip = 0;
+  setMusicDucking(false);
+  updateActionUI();
+}
+
+/* ==========================================================================
+   15. Collection Panel UI
+   ========================================================================== */
+const colPanel = document.getElementById('collection-panel');
+const colTotalEl = document.getElementById('col-total');
+const colListEl = document.getElementById('col-list');
+
+function renderCollectionUI() {
+  const total = collection.silver.count + collection.nightGlow.count;
+  colTotalEl.textContent = String(total);
+  colListEl.innerHTML = '';
+  for (const id of ['silver', 'nightGlow']) {
+    const sp = SPECIES[id];
+    const rec = collection[id];
+    const item = document.createElement('div');
+    item.className = 'col-item';
+    const wText = rec.maxWeight > 0
+      ? (rec.maxWeight >= 1000 ? `${(rec.maxWeight / 1000).toFixed(2)} kg` : `${rec.maxWeight} g`)
+      : '—';
+    item.innerHTML = `
+      <div>
+        <div class="col-name"><span class="col-dot" style="background:${sp.dot}"></span>${sp.name}</div>
+        <div class="col-meta">${sp.tag} · 最大 ${wText}</div>
+      </div>
+      <div class="col-num">${rec.count > 0 ? `${rec.count} 尾` : '尚未釣獲'}</div>
+    `;
+    colListEl.appendChild(item);
+  }
+}
+renderCollectionUI();
+
+document.getElementById('col-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  colPanel.classList.toggle('open');
+});
+document.getElementById('col-close').addEventListener('click', (e) => {
+  e.stopPropagation();
+  colPanel.classList.remove('open');
+});
+
+/* ==========================================================================
+   16. Input Handling (Action Button + Drag-to-Look + Radio Raycasting)
+   ========================================================================== */
+actionBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  startAmbienceIfReady();
+  const st = fishLoop.state;
+  if (st === 'idle') {
+    fishLoop.state = 'charging';
+    fishLoop.charge = 0.15;
+    fishLoop.holdingAction = true;
+    fishLoop.activeActionPointerId = e.pointerId ?? null;
+    updateActionUI();
+  } else if (st === 'bite') {
+    enterReeling();
+    fishLoop.holdingAction = true;
+    fishLoop.activeActionPointerId = e.pointerId ?? null;
+  } else if (st === 'reeling') {
+    fishLoop.holdingAction = true;
+    fishLoop.activeActionPointerId = e.pointerId ?? null;
+  } else if (st === 'caught') {
+    if (fishLoop.caughtAwaitRelease) {
+      if (e.pointerType === 'touch' && fishLoop.activeActionPointerId !== null && e.pointerId !== fishLoop.activeActionPointerId) {
+        return;
+      }
+      fishLoop.caughtAwaitRelease = false;
+    }
+    clearCaughtClickSuppression();
+    returnToIdle();
+  }
+});
+
+function releaseAction(e) {
+  const isTouchOtherPointer = Boolean(
+    e && e.pointerType === 'touch' && fishLoop.activeActionPointerId !== null && e.pointerId !== fishLoop.activeActionPointerId
+  );
+  if (isTouchOtherPointer) return;
+
+  if (fishLoop.caughtAwaitRelease) {
+    fishLoop.caughtAwaitRelease = false;
+    fishLoop.activeActionPointerId = null;
+    if (e && e.type === 'pointerup' && e.target instanceof Node && actionBtn.contains(e.target)) {
+      armCaughtClickSuppression();
+    }
+    return;
+  }
+  if (!fishLoop.holdingAction) return;
+  fishLoop.holdingAction = false;
+  fishLoop.activeActionPointerId = null;
+  if (fishLoop.state === 'charging') {
+    launchCast(fishLoop.charge);
+  }
+}
+window.addEventListener('pointerup', releaseAction);
+window.addEventListener('pointercancel', releaseAction);
+
+// Fallback click for automated/keyboard activation
+actionBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  startAmbienceIfReady();
+  if (fishLoop.state === 'bite') {
+    enterReeling();
+  } else if (fishLoop.state === 'caught') {
+    if (fishLoop.caughtAwaitRelease) return;
+    if (fishLoop.caughtSuppressClick) {
+      clearCaughtClickSuppression();
+      return;
+    }
+    returnToIdle();
+  }
+});
+
+// Drag-to-look & Radio Raycasting on Canvas
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const drag = {
+  active: false,
+  moved: false,
+  pointerId: null,
+  startX: 0,
+  startY: 0,
+  lastX: 0,
+  lastY: 0,
+  startTime: 0
+};
+
+function raycastRadio(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(radioTargetMeshes, false);
+  if (hits.length === 0) return null;
+  // Prioritize knob hits over body hit when overlapping
+  for (const h of hits) {
+    const entry = radioInteractive.find(r => r.mesh === h.object);
+    if (entry && (entry.action === 'station' || entry.action === 'volume')) return entry.action;
+  }
+  const first = radioInteractive.find(r => r.mesh === hits[0].object);
+  return first ? first.action : null;
+}
+
+wrap.addEventListener('pointerdown', (e) => {
+  if (e.target !== renderer.domElement) return;
+  colPanel.classList.remove('open');
+  drag.active = true;
+  drag.moved = false;
+  drag.pointerId = e.pointerId;
+  drag.startX = drag.lastX = e.clientX;
+  drag.startY = drag.lastY = e.clientY;
+  drag.startTime = performance.now();
+  wrap.classList.add('dragging');
+});
+
+wrap.addEventListener('pointermove', (e) => {
+  if (drag.active && e.pointerId === drag.pointerId) {
+    const dx = e.clientX - drag.lastX;
+    const dy = e.clientY - drag.lastY;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 7) {
+      drag.moved = true;
+      exitRadioCloseup();
+    }
+    const sens = 0.0032;
+    camState.targetYaw = THREE.MathUtils.clamp(camState.targetYaw - dx * sens, CAM_BOUNDS.minYaw, CAM_BOUNDS.maxYaw);
+    camState.targetPitch = THREE.MathUtils.clamp(camState.targetPitch - dy * sens, CAM_BOUNDS.minPitch, CAM_BOUNDS.maxPitch);
+  } else if (!drag.active && e.pointerType === 'mouse') {
+    const hit = raycastRadio(e.clientX, e.clientY);
+    wrap.classList.toggle('pointer', Boolean(hit));
+  }
+});
+
+function endCanvasPointer(e) {
+  if (!drag.active || e.pointerId !== drag.pointerId) return;
+  drag.active = false;
+  wrap.classList.remove('dragging');
+  const elapsed = performance.now() - drag.startTime;
+  if (!drag.moved && elapsed < 380) {
+    const action = raycastRadio(e.clientX, e.clientY);
+    if (action === 'power') {
+      setRadioOn(!radioState.on);
+    } else if (action === 'station') {
+      setRadioStation(radioState.station + 1);
+    } else if (action === 'volume') {
+      setRadioVolume((radioState.volumeIndex + 1) % VOLUME_LEVELS.length);
+    }
+  }
+}
+wrap.addEventListener('pointerup', endCanvasPointer);
+wrap.addEventListener('pointercancel', endCanvasPointer);
+
+/* ==========================================================================
+   17. Time-of-Day Controller (0 = Dusk -> 1 = Deep Night)
+   ========================================================================== */
+let timeOfDay = 0.0; // starts at golden-pink dusk, drifts slowly toward night
+const DAY_DRIFT_RATE = 1 / 420; // ~7 minutes from dusk to full night, rests gently at night
+
+const PALETTE = {
+  duskTop: new THREE.Color(0x23315e),
+  twilightTop: new THREE.Color(0x131d3d),
+  nightTop: new THREE.Color(0x070e21),
+
+  duskMid: new THREE.Color(0x8c567a),
+  twilightMid: new THREE.Color(0x3a3b68),
+  nightMid: new THREE.Color(0x0f1c38),
+
+  duskHorizon: new THREE.Color(0xf09265),
+  twilightHorizon: new THREE.Color(0x6c5375),
+  nightHorizon: new THREE.Color(0x1a2d4d),
+
+  duskFog: new THREE.Color(0x9b6b76),
+  twilightFog: new THREE.Color(0x3c3e60),
+  nightFog: new THREE.Color(0x14243e),
+
+  duskDeepWater: new THREE.Color(0x1b2b48),
+  nightDeepWater: new THREE.Color(0x091326),
+
+  duskHemiSky: new THREE.Color(0xb8869a),
+  nightHemiSky: new THREE.Color(0x496c9e),
+
+  duskHemiGnd: new THREE.Color(0x4a382e),
+  nightHemiGnd: new THREE.Color(0x28231f),
+
+  sunColor: new THREE.Color(0xffb166),
+  moonColor: new THREE.Color(0x92bcf0),
+
+  mtnDusk0: new THREE.Color(0x3a3754), mtnNight0: new THREE.Color(0x111d34),
+  mtnDusk1: new THREE.Color(0x2c3048), mtnNight1: new THREE.Color(0x0d182b),
+  mtnDusk2: new THREE.Color(0x202a3c), mtnNight2: new THREE.Color(0x0b1524),
+
+  folEmDusk1: new THREE.Color(0x141219), folEmNight1: new THREE.Color(0x071222),
+  folEmDusk2: new THREE.Color(0x1d1920), folEmNight2: new THREE.Color(0x0c1c30),
+  folEmDusk3: new THREE.Color(0x2a2024), folEmNight3: new THREE.Color(0x12263d),
+  trunkEmDusk: new THREE.Color(0x160f0c), trunkEmNight: new THREE.Color(0x080c14),
+
+  splashDusk: new THREE.Color(0xe6d4c6), splashNight: new THREE.Color(0x9cb8d4)
+};
+
+function mix3Color(out, a, b, c, t) {
+  if (t < 0.5) {
+    out.copy(a).lerp(b, t * 2);
+  } else {
+    out.copy(b).lerp(c, (t - 0.5) * 2);
+  }
+  return out;
+}
+
+function applyTimeOfDay(t01, renderNow = false) {
+  timeOfDay = THREE.MathUtils.clamp(Number(t01) || 0, 0, 1);
+  const t = timeOfDay;
+
+  mix3Color(skyUniforms.uTopColor.value, PALETTE.duskTop, PALETTE.twilightTop, PALETTE.nightTop, t);
+  mix3Color(skyUniforms.uMidColor.value, PALETTE.duskMid, PALETTE.twilightMid, PALETTE.nightMid, t);
+  mix3Color(skyUniforms.uHorizonColor.value, PALETTE.duskHorizon, PALETTE.twilightHorizon, PALETTE.nightHorizon, t);
+  mix3Color(fog.color, PALETTE.duskFog, PALETTE.twilightFog, PALETTE.nightFog, t);
+
+  // Sun descends slowly below the far mountains
+  const sunElev = THREE.MathUtils.lerp(0.11, -0.16, THREE.MathUtils.smoothstep(t, 0, 0.58));
+  skyUniforms.uSunDir.value.set(-0.20, sunElev, -0.97).normalize();
+  const sunStr = 1.0 - THREE.MathUtils.smoothstep(t, 0.12, 0.55);
+  skyUniforms.uSunStrength.value = sunStr;
+
+  // Moon rises softly into the upper-right sky, fully framed in portrait mobile & desktop views
+  const moonElev = THREE.MathUtils.lerp(0.06, 0.21, THREE.MathUtils.smoothstep(t, 0.28, 0.95));
+  skyUniforms.uMoonDir.value.set(0.17, moonElev, -0.96).normalize();
+  const moonStr = THREE.MathUtils.smoothstep(t, 0.28, 0.85);
+  skyUniforms.uMoonStrength.value = moonStr;
+
+  // Stars fade in naturally
+  starUniforms.uOpacity.value = THREE.MathUtils.smoothstep(t, 0.32, 0.92);
+
+  // Sync water shader uniforms
+  waterUniforms.uSkyTop.value.copy(skyUniforms.uTopColor.value);
+  waterUniforms.uSkyMid.value.copy(skyUniforms.uMidColor.value);
+  waterUniforms.uSkyHorizon.value.copy(skyUniforms.uHorizonColor.value);
+  waterUniforms.uDeepColor.value.copy(PALETTE.duskDeepWater).lerp(PALETTE.nightDeepWater, t);
+  waterUniforms.uSunDir.value.copy(skyUniforms.uSunDir.value);
+  waterUniforms.uSunStrength.value = sunStr;
+  waterUniforms.uMoonDir.value.copy(skyUniforms.uMoonDir.value);
+  waterUniforms.uMoonStrength.value = moonStr;
+  waterUniforms.uFogColor.value.copy(fog.color);
+  waterUniforms.uLanternStrength.value = THREE.MathUtils.lerp(0.55, 1.55, t);
+  splashUniforms.uColor.value.copy(PALETTE.splashDusk).lerp(PALETTE.splashNight, t);
+
+  // Directional key light shifts smoothly from warm sunset to cool moonlight
+  sunMoonLight.color.copy(PALETTE.sunColor).lerp(PALETTE.moonColor, THREE.MathUtils.smoothstep(t, 0.25, 0.7));
+  sunMoonLight.intensity = THREE.MathUtils.lerp(1.35, 0.82, t);
+  if (t < 0.5) {
+    sunMoonLight.position.copy(skyUniforms.uSunDir.value).multiplyScalar(60);
+    sunMoonLight.position.y = Math.max(8, sunMoonLight.position.y);
+  } else {
+    sunMoonLight.position.copy(skyUniforms.uMoonDir.value).multiplyScalar(60);
+  }
+
+  // Ambient hemisphere stays readable even at full night
+  hemiLight.color.copy(PALETTE.duskHemiSky).lerp(PALETTE.nightHemiSky, t);
+  hemiLight.groundColor.copy(PALETTE.duskHemiGnd).lerp(PALETTE.nightHemiGnd, t);
+  hemiLight.intensity = THREE.MathUtils.lerp(0.92, 0.68, t);
+
+  // Lantern & warm deck fill grow more prominent into night
+  lanternPaperMat.emissiveIntensity = THREE.MathUtils.lerp(1.05, 2.35, t);
+  lanternSpriteMat.opacity = THREE.MathUtils.lerp(0.32, 0.85, t);
+  lanternSprite.scale.setScalar(THREE.MathUtils.lerp(1.15, 1.75, t));
+  deckFillLight.intensity = THREE.MathUtils.lerp(0.65, 1.25, t);
+
+  // Fireflies increase gently from sparse dusk to clearly visible night
+  ffUniforms.uIntensity.value = THREE.MathUtils.lerp(0.14, 1.0, THREE.MathUtils.smoothstep(t, 0.14, 0.90));
+
+  // Mountain & tree foliage tints deepen gracefully (zero per-frame allocations)
+  mountainLayers[0].mat.color.copy(PALETTE.mtnDusk0).lerp(PALETTE.mtnNight0, t);
+  mountainLayers[1].mat.color.copy(PALETTE.mtnDusk1).lerp(PALETTE.mtnNight1, t);
+  mountainLayers[2].mat.color.copy(PALETTE.mtnDusk2).lerp(PALETTE.mtnNight2, t);
+
+  foliageMat1.emissive.copy(PALETTE.folEmDusk1).lerp(PALETTE.folEmNight1, t);
+  foliageMat1.emissiveIntensity = 0.35;
+  foliageMat2.emissive.copy(PALETTE.folEmDusk2).lerp(PALETTE.folEmNight2, t);
+  foliageMat2.emissiveIntensity = 0.42;
+  foliageMat3.emissive.copy(PALETTE.folEmDusk3).lerp(PALETTE.folEmNight3, t);
+  foliageMat3.emissiveIntensity = 0.48;
+  trunkMat.emissive.copy(PALETTE.trunkEmDusk).lerp(PALETTE.trunkEmNight, t);
+  trunkMat.emissiveIntensity = 0.30;
+
+  if (renderNow) {
+    renderer.render(scene, camera);
+  }
+}
+applyTimeOfDay(0.0);
+
+/* ==========================================================================
+   18. Main Animation Loop
+   ========================================================================== */
+let prevTime = performance.now() * 0.001;
+let ambientRippleTimer = 2.5;
+let fishShadowTimer = 4.0;
+let idleRippleTimer = 1.6;
+const _tmpV = new THREE.Vector3();
+const _tmpV2 = new THREE.Vector3();
+
+// Rolling 1-second FPS ring buffer (zero per-frame allocations)
+const FPS_BUF_SIZE = 256;
+const fpsStamps = new Float64Array(FPS_BUF_SIZE);
+let fpsHead = 0;
+let fpsStored = 0;
+
+function recordFrameTimestamp(nowMs) {
+  fpsStamps[fpsHead] = nowMs;
+  fpsHead = (fpsHead + 1) & (FPS_BUF_SIZE - 1);
+  if (fpsStored < FPS_BUF_SIZE) fpsStored++;
+}
+
+function getAverageFps() {
+  if (fpsStored < 2) return 0;
+  const latestIdx = (fpsHead - 1 + FPS_BUF_SIZE) & (FPS_BUF_SIZE - 1);
+  const latest = fpsStamps[latestIdx];
+  const cutoff = latest - 1000;
+  let count = 1;
+  let oldest = latest;
+  for (let k = 1; k < fpsStored; k++) {
+    const idx = (latestIdx - k + FPS_BUF_SIZE) & (FPS_BUF_SIZE - 1);
+    const ts = fpsStamps[idx];
+    if (ts < cutoff) break;
+    oldest = ts;
+    count++;
+  }
+  const spanMs = latest - oldest;
+  if (count < 2 || spanMs <= 0) return 0;
+  return Number((((count - 1) * 1000) / spanMs).toFixed(1));
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const nowMs = performance.now();
+  recordFrameTimestamp(nowMs);
+  const now = nowMs * 0.001;
+  const dt = Math.min(0.1, Math.max(0.001, now - prevTime));
+  prevTime = now;
+
+  // Slow natural dusk-to-night progression (stops gently at full night)
+  if (timeOfDay < 1.0) {
+    applyTimeOfDay(Math.min(1.0, timeOfDay + dt * DAY_DRIFT_RATE));
+  }
+
+  // Smooth camera look damping (framerate-independent)
+  const camLerp = 1 - Math.exp(-8.5 * dt);
+  camState.yaw += (camState.targetYaw - camState.yaw) * camLerp;
+  camState.pitch += (camState.targetPitch - camState.pitch) * camLerp;
+  camera.rotation.y = camState.yaw;
+  camera.rotation.x = camState.pitch;
+
+  // Update water, stars, fireflies
+  waterUniforms.uTime.value = now;
+  starUniforms.uTime.value = now;
+  ffUniforms.uTime.value = now;
+
+  // Advance ripple ages & pack pre-decayed params for water shader
+  const rippleUniformArr = waterUniforms.uRipples.value;
+  for (let i = 0; i < rippleStates.length; i++) {
+    const rs = rippleStates[i];
+    if (rs.age < 6.0 && rs.amp > 0.001) {
+      rs.age += dt;
+      const decAmp = rs.age < 6.0 ? rs.amp * Math.exp(-rs.age * 0.68) : 0.0;
+      rippleUniformArr[i].set(rs.x, rs.z, rs.age * 1.15, decAmp);
+    } else if (rippleUniformArr[i].w !== 0) {
+      rippleUniformArr[i].w = 0;
+    }
+  }
+
+  // Occasional distant ambient lake ripples
+  ambientRippleTimer -= dt;
+  if (ambientRippleTimer <= 0) {
+    ambientRippleTimer = 3.8 + Math.random() * 5.0;
+    spawnRipple((Math.random() - 0.5) * 14, -5.5 - Math.random() * 12, 0.45 + Math.random() * 0.35);
+  }
+
+  // Subtle lantern sway & warm candle flicker
+  lanternPivot.rotation.z = Math.sin(now * 1.15) * 0.042 + Math.sin(now * 2.4) * 0.012;
+  lanternPivot.rotation.x = Math.cos(now * 0.92) * 0.025;
+  const baseLanternInt = THREE.MathUtils.lerp(2.1, 4.3, timeOfDay);
+  lanternLight.intensity = baseLanternInt * (0.94 + 0.06 * Math.sin(now * 7.3) + 0.03 * Math.sin(now * 13.7));
+
+  // Gentle breeze on reeds & lily pads
+  for (let i = 0; i < reedClusters.length; i++) {
+    const r = reedClusters[i];
+    r.group.rotation.z = Math.sin(now * 1.1 + r.phase) * 0.05;
+    r.group.rotation.x = Math.cos(now * 0.85 + r.phase) * 0.03;
+  }
+  for (let i = 0; i < lilyPads.length; i++) {
+    const lp = lilyPads[i];
+    lp.group.position.y = lp.baseY + Math.sin(now * 1.4 + lp.phase) * 0.008;
+    lp.group.rotation.z = Math.sin(now * 1.1 + lp.phase) * 0.035;
+  }
+
+  // Underwater fish shadows animation
+  fishShadowTimer -= dt;
+  if (fishShadowTimer <= 0 && (fishLoop.state === 'waiting' || fishLoop.state === 'idle')) {
+    fishShadowTimer = 4.5 + Math.random() * 6.5;
+    const cx = fishLoop.state === 'waiting' ? fishLoop.bobberPos.x : 0;
+    const cz = fishLoop.state === 'waiting' ? fishLoop.bobberPos.z : -8.5;
+    triggerFishShadow(cx, cz);
+  }
+  for (let i = 0; i < fishShadows.length; i++) {
+    const fs = fishShadows[i];
+    if (!fs.active) continue;
+    fs.life += dt;
+    if (fs.life >= fs.duration) {
+      fs.active = false;
+      fs.mat.opacity = 0;
+      continue;
+    }
+    const p = fs.life / fs.duration;
+    fs.angle += fs.turnRate * dt;
+    fs.mesh.position.x += Math.cos(fs.angle) * fs.speed * dt;
+    fs.mesh.position.z += Math.sin(fs.angle) * fs.speed * dt;
+    fs.mesh.rotation.y = -fs.angle + Math.sin(now * 5.2) * 0.08;
+    const fade = Math.sin(p * Math.PI);
+    fs.mat.opacity = fade * THREE.MathUtils.lerp(0.32, 0.22, timeOfDay);
+  }
+
+  // Night crickets timer
+  audio.cricketTimer -= dt;
+  if (audio.cricketTimer <= 0) {
+    audio.cricketTimer = 2.6 + Math.random() * 4.5;
+    playCricketChirp();
+  }
+
+  // Splash particles physics
+  let anySplash = false;
+  for (let i = 0; i < splashCount; i++) {
+    if (splashAge[i] < 1.0) {
+      anySplash = true;
+      splashAge[i] = Math.min(1.0, splashAge[i] + dt * 1.45);
+      splashVel[i].y -= 6.2 * dt;
+      splashPos[i * 3] += splashVel[i].x * dt;
+      splashPos[i * 3 + 1] = Math.max(-0.2, splashPos[i * 3 + 1] + splashVel[i].y * dt);
+      splashPos[i * 3 + 2] += splashVel[i].z * dt;
+      if (splashAge[i] >= 1.0) splashPos[i * 3 + 1] = -5.0;
+    }
+  }
+  if (anySplash) {
+    splashGeo.attributes.position.needsUpdate = true;
+    splashGeo.attributes.aAge.needsUpdate = true;
+  }
+
+  // Gravity-accelerated water drips falling from caught fish
+  let anyDrip = false;
+  for (let i = 0; i < dripCount; i++) {
+    if (dripAge[i] < 1.0) {
+      anyDrip = true;
+      dripAge[i] = Math.min(1.0, dripAge[i] + dt * 1.15);
+      dripVel[i].y -= 9.8 * dt;
+      dripPos[i * 3] += dripVel[i].x * dt;
+      dripPos[i * 3 + 1] += dripVel[i].y * dt;
+      dripPos[i * 3 + 2] += dripVel[i].z * dt;
+      if (dripPos[i * 3 + 1] <= 0.0 || dripAge[i] >= 1.0) {
+        if (dripPos[i * 3 + 1] <= 0.0 && Math.random() < 0.25) {
+          spawnRipple(dripPos[i * 3], dripPos[i * 3 + 2], 0.22);
+        }
+        dripAge[i] = 1.0;
+        dripPos[i * 3 + 1] = -5.0;
+      }
+    }
+  }
+  if (anyDrip) {
+    dripGeo.attributes.position.needsUpdate = true;
+    dripGeo.attributes.aAge.needsUpdate = true;
+  }
+
+  // --- Fishing State Machine Update ---
+  const viewAspect = Math.max(0.35, camera.aspect || (window.innerWidth / Math.max(1, window.innerHeight)));
+  const viewWideT = THREE.MathUtils.smoothstep(viewAspect, 0.55, 1.45);
+  let targetRodPitch = 0.02 + Math.sin(now * 1.2) * 0.012;
+  let targetRodYaw = 0.08 + Math.cos(now * 0.85) * 0.008;
+  let targetBendY = -0.05;
+  let targetBendX = 0.0;
+  let rodTargetPos = rodRootBasePos;
+  reelingFishGroup.visible = false;
+
+  if (fishLoop.state === 'charging') {
+    fishLoop.charge = Math.min(1.0, fishLoop.charge + dt * 0.68);
+    targetRodPitch = 0.56 * fishLoop.charge;
+    targetBendY = 0.14 * fishLoop.charge;
+    updateActionUI();
+  } else if (fishLoop.state === 'casting') {
+    fishLoop.castTime += dt;
+    const p = Math.min(1.0, fishLoop.castTime / fishLoop.castDur);
+    // Whip rod forward cleanly
+    targetRodPitch = p < 0.35
+      ? THREE.MathUtils.lerp(0.50, -0.26, p / 0.35)
+      : THREE.MathUtils.lerp(-0.26, 0.02, (p - 0.35) / 0.65);
+    targetBendY = p < 0.35 ? -0.18 : -0.06;
+
+    // Parabolic bobber flight arc
+    fishLoop.bobberPos.lerpVectors(fishLoop.castStart, fishLoop.castTarget, p);
+    fishLoop.bobberPos.y += Math.sin(p * Math.PI) * 2.35;
+    if (p >= 1.0) {
+      enterWaiting();
+    }
+  } else if (fishLoop.state === 'waiting') {
+    fishLoop.quietWaitSeconds += dt;
+    fishLoop.waitTimer += dt;
+
+    // Gentle idle ripple rings near bobber
+    idleRippleTimer -= dt;
+    if (idleRippleTimer <= 0) {
+      idleRippleTimer = 2.6 + Math.random() * 2.8;
+      spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 0.32);
+    }
+
+    // False bite nudges (signs of life)
+    fishLoop.nextNudgeIn -= dt;
+    if (fishLoop.nextNudgeIn <= 0 && fishLoop.waitTimer < fishLoop.nextBiteIn - 1.5) {
+      fishLoop.nextNudgeIn = 3.2 + Math.random() * 4.8;
+      fishLoop.nudgeAnim = 1.0;
+      spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 0.72);
+    }
+    if (fishLoop.nudgeAnim > 0) {
+      fishLoop.nudgeAnim = Math.max(0, fishLoop.nudgeAnim - dt * 1.45);
+    }
+
+    // Sync bobber draft & gentle heave/tilt with lake wave shader phase (white bottom underwater, red top+antenna above)
+    const wx = fishLoop.bobberPos.x;
+    const wz = fishLoop.bobberPos.z;
+    const wave1 = Math.sin(wx * 0.85 + wz * 0.52 + now * 0.85);
+    const wave2 = Math.sin(wx * -0.62 + wz * 1.08 + now * 0.72 + 1.3);
+    const gentleBob = wave1 * 0.0085 + wave2 * 0.0065 + Math.sin(now * 2.1) * 0.0035;
+    const nudgeDip = Math.sin(fishLoop.nudgeAnim * Math.PI * 2.0) * 0.032 * fishLoop.nudgeAnim;
+    fishLoop.bobberPos.y = -0.006 + gentleBob - Math.abs(nudgeDip);
+    bobberGroup.rotation.z = wave1 * 0.055 + wave2 * 0.04 + nudgeDip * 3.8;
+    bobberGroup.rotation.x = wave2 * 0.035 - wave1 * 0.025;
+
+    if (fishLoop.waitTimer >= fishLoop.nextBiteIn) {
+      enterBite();
+    }
+  } else if (fishLoop.state === 'bite') {
+    fishLoop.biteTimer += dt;
+    // Lively bobber plunge & quiver
+    const quiver = Math.sin(now * 18.0) * 0.025;
+    fishLoop.bobberPos.y = -0.10 + quiver;
+    bobberGroup.rotation.z = Math.sin(now * 16.0) * 0.34;
+    targetBendY = -0.22 + quiver * 1.4;
+    if (Math.random() < dt * 2.2) {
+      spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 0.9);
+    }
+    // Generous window; missing simply returns calmly to waiting without penalty
+    if (fishLoop.biteTimer >= fishLoop.biteWindow) {
+      fishLoop.state = 'waiting';
+      fishLoop.bobberPos.y = 0;
+      scheduleNextBite();
+      setMusicDucking(false);
+      updateActionUI();
+    }
+  } else if (fishLoop.state === 'reeling') {
+    // Alternate calm swimming and thrashing bursts
+    fishLoop.thrashTimer -= dt;
+    if (fishLoop.thrashTimer <= 0) {
+      fishLoop.thrashing = !fishLoop.thrashing;
+      fishLoop.thrashTimer = fishLoop.thrashing
+        ? (0.95 + Math.random() * 0.85)
+        : (1.35 + Math.random() * 1.45);
+      if (fishLoop.thrashing) {
+        spawnSplash(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 0.95);
+        spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.15);
+      }
+    }
+
+    if (fishLoop.holdingAction) {
+      const pullSpeed = fishLoop.thrashing ? 0.22 : 0.36;
+      fishLoop.reelProgress = Math.min(1.0, fishLoop.reelProgress + dt * pullSpeed);
+      const tensionRate = fishLoop.thrashing ? 0.58 : 0.20;
+      fishLoop.tension = Math.min(1.0, fishLoop.tension + dt * tensionRate);
+      reelCrankPivot.rotation.x -= dt * 11.5;
+
+      fishLoop.reelSoundTimer -= dt;
+      if (fishLoop.reelSoundTimer <= 0) {
+        fishLoop.reelSoundTimer = 0.085;
+        playSfx('reel');
+      }
+      fishLoop.vibeTimer -= dt;
+      if (fishLoop.vibeTimer <= 0) {
+        fishLoop.vibeTimer = fishLoop.thrashing ? 0.18 : 0.34;
+        vibrate(fishLoop.thrashing ? 38 : 16);
+      }
+    } else {
+      // Relaxing tension quickly when released
+      fishLoop.tension = Math.max(0.04, fishLoop.tension - dt * 0.72);
+      if (fishLoop.thrashing) {
+        fishLoop.reelProgress = Math.max(0.08, fishLoop.reelProgress - dt * 0.03);
+      }
+    }
+
+    // Relaxed tension limit: no line snap! Fish only pulls slightly further away
+    if (fishLoop.tension >= 0.995) {
+      fishLoop.tension = 0.38;
+      fishLoop.reelProgress = Math.max(0.08, fishLoop.reelProgress - 0.07);
+      fishLoop.thrashing = false;
+      fishLoop.thrashTimer = 1.8;
+      spawnSplash(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 1.0);
+      vibrate([60, 40, 60]);
+      showWhisper('魚拉遠了些，稍微放鬆一下線', 1800);
+    }
+
+    // Move bobber/fish closer along lake surface with lively lateral struggle
+    const dist = THREE.MathUtils.lerp(Math.abs(fishLoop.castTarget.z), 2.8, fishLoop.reelProgress);
+    const swayAmp = fishLoop.thrashing ? 0.75 : 0.22;
+    const targetX = fishLoop.castTarget.x * (1 - fishLoop.reelProgress * 0.65) + Math.sin(now * (fishLoop.thrashing ? 7.5 : 2.8)) * swayAmp;
+    const bobLerpX = 1 - Math.exp(-6.0 * dt);
+    const bobLerpZ = 1 - Math.exp(-5.0 * dt);
+    fishLoop.bobberPos.x += (targetX - fishLoop.bobberPos.x) * bobLerpX;
+    fishLoop.bobberPos.z += (-dist - fishLoop.bobberPos.z) * bobLerpZ;
+    fishLoop.bobberPos.y = -0.05 + Math.sin(now * 14) * 0.025;
+    bobberGroup.rotation.z = Math.sin(now * 10) * 0.28;
+
+    if (Math.random() < dt * (fishLoop.thrashing ? 4.5 : 1.6)) {
+      spawnRipple(fishLoop.bobberPos.x, fishLoop.bobberPos.z, fishLoop.thrashing ? 1.1 : 0.65);
+    }
+
+    // Surface-struggling fish breaking/thrashing at the bobber/line contact point
+    reelingFishGroup.visible = true;
+    const breachY = fishLoop.thrashing
+      ? (0.012 + Math.abs(Math.sin(now * 14.5)) * 0.032)
+      : (-0.016 + Math.sin(now * 5.2) * 0.010);
+    reelingFishGroup.position.set(fishLoop.bobberPos.x, breachY, fishLoop.bobberPos.z);
+    const toCamYaw = Math.atan2(camera.position.x - fishLoop.bobberPos.x, camera.position.z - fishLoop.bobberPos.z);
+    reelingFishGroup.rotation.set(
+      fishLoop.thrashing ? Math.sin(now * 13.0) * 0.34 : 0.08,
+      toCamYaw + Math.sin(now * (fishLoop.thrashing ? 11.5 : 4.2)) * (fishLoop.thrashing ? 0.65 : 0.25),
+      Math.sin(now * (fishLoop.thrashing ? 16.0 : 5.5)) * (fishLoop.thrashing ? 0.55 : 0.16)
+    );
+    if (reelingFishGroup.userData.tailPivot) {
+      reelingFishGroup.userData.tailPivot.rotation.y = Math.sin(now * (fishLoop.thrashing ? 22.0 : 12.0)) * 0.54;
+    }
+    if (fishLoop.thrashing && Math.random() < dt * 2.8) {
+      spawnSplash(fishLoop.bobberPos.x, fishLoop.bobberPos.z, 0.72);
+    }
+
+    targetRodPitch = 0.14 + fishLoop.tension * 0.22;
+    targetBendY = -0.16 - fishLoop.tension * 0.42;
+    targetBendX = Math.sin(now * (fishLoop.thrashing ? 9.0 : 3.0)) * (0.06 + fishLoop.tension * 0.16);
+    updateActionUI();
+
+    if (fishLoop.reelProgress >= 1.0) {
+      enterCaught();
+    }
+  } else if (fishLoop.state === 'caught' && activeFishMesh && fishHangPivot) {
+    fishLoop.catchAnim = Math.min(1.0, fishLoop.catchAnim + dt * 1.35);
+    fishLoop.caughtElapsed = (fishLoop.caughtElapsed || 0) + dt;
+    const weightG = fishLoop.caughtFish ? fishLoop.caughtFish.weight : 120;
+    const weight01 = THREE.MathUtils.clamp((weightG - 65) / (1480 - 65), 0, 1);
+    const struggleDecay = 0.30 + 0.70 * Math.exp(-fishLoop.caughtElapsed * 0.38);
+    // Rod bends visibly downward under fish weight (heavier rare fish bends noticeably more) + subtle struggle quiver
+    const baseBend = -0.24 - Math.pow(weight01, 0.72) * 0.26;
+    targetBendY = baseBend + Math.sin(now * 10.5) * 0.018 * struggleDecay;
+    targetBendX = Math.sin(now * 7.8) * 0.016 * struggleDecay;
+    // Raise rod so tip sits cleanly ABOVE fish mouth & clear of catch-card (below card on portrait, right of card on desktop)
+    targetRodPitch = THREE.MathUtils.lerp(0.41, 0.30, viewWideT) - baseBend * 0.34;
+    targetRodYaw = THREE.MathUtils.lerp(0.11, -0.18, viewWideT);
+    _tmpV.set(
+      THREE.MathUtils.lerp(0.22, 0.46, viewWideT),
+      THREE.MathUtils.lerp(-0.32, -0.26, viewWideT),
+      THREE.MathUtils.lerp(-0.22, -0.28, viewWideT)
+    );
+    rodTargetPos = _tmpV;
+  }
+
+  // Smooth rod pose, root position & bend curve FIRST so rodTipWorld is exact for hanging fish & line
+  const rodLerpA = 1 - Math.exp(-(fishLoop.state === 'caught' ? 11.0 : 8.0) * dt);
+  const rodLerpB = 1 - Math.exp(-9.0 * dt);
+  fishLoop.rodPitch += (targetRodPitch - fishLoop.rodPitch) * rodLerpA;
+  fishLoop.rodYaw += (targetRodYaw - fishLoop.rodYaw) * rodLerpA;
+  fishLoop.rodBendY += (targetBendY - fishLoop.rodBendY) * rodLerpB;
+  fishLoop.rodBendX += (targetBendX - fishLoop.rodBendX) * rodLerpB;
+  rodRoot.position.lerp(rodTargetPos, rodLerpA);
+  rodPivot.rotation.x = fishLoop.rodPitch;
+  rodPivot.rotation.y = fishLoop.rodYaw;
+
+  camera.updateMatrixWorld(true);
+  updateRodGeometry(fishLoop.rodBendY, fishLoop.rodBendX);
+
+  if (fishLoop.state === 'caught' && activeFishMesh && fishHangPivot) {
+    const ease = 1 - Math.pow(1 - fishLoop.catchAnim, 3);
+    const layout = getFishShowcaseLayout(
+      !!activeFishMesh.userData.isRare,
+      activeFishMesh.userData.baseLength,
+      activeFishMesh.userData.baseHeight,
+      fishLoop.caughtFish ? fishLoop.caughtFish.length : null
+    );
+    activeFishMesh.scale.setScalar(layout.scale);
+    // Keep fish mouth pinned exactly at fishHangPivot local origin (0,0,0)
+    _tmpV2.copy(activeFishMesh.userData.mouthLocal)
+      .multiplyScalar(layout.scale)
+      .applyQuaternion(activeFishMesh.quaternion);
+    activeFishMesh.position.copy(_tmpV2).negate();
+
+    const struggleDecay = 0.30 + 0.70 * Math.exp(-(fishLoop.caughtElapsed || 0) * 0.38);
+    const pendulumSwing = Math.sin(now * 2.55) * 0.075 * (0.45 + 0.55 * struggleDecay);
+    const baseTilt = 0.26; // ~15 deg natural gravity hang tilt (within 10-25 deg)
+    const twitch = Math.sin(now * 11.2) * 0.032 * struggleDecay;
+    const hangTiltZ = -(baseTilt + pendulumSwing + twitch);
+
+    // Hang mouth directly beneath rodTipWorld along near-vertical taut fishing line
+    const swayHoriz = -Math.sin(pendulumSwing) * layout.lineDrop * 0.45;
+    _tmpV.set(
+      rodTipWorld.x + Math.cos(camState.yaw) * swayHoriz,
+      rodTipWorld.y - layout.lineDrop,
+      rodTipWorld.z - Math.sin(camState.yaw) * swayHoriz
+    );
+    // Pull straight up from water surface catchStartPos along line into hanging position
+    fishHangPivot.position.lerpVectors(fishLoop.catchStartPos, _tmpV, ease);
+    fishHangPivot.rotation.set(
+      0,
+      camState.yaw + Math.sin(now * 5.8) * 0.14 * struggleDecay,
+      hangTiltZ
+    );
+    if (activeFishMesh.userData.tailPivot) {
+      activeFishMesh.userData.tailPivot.rotation.y = Math.sin(now * 11.5) * (0.28 + 0.24 * struggleDecay);
+    }
+
+    // Soft showcase fill light following the hanging fish in camera space
+    _tmpV2.copy(fishHangPivot.position);
+    _tmpV2.y -= layout.actualLenM * 0.35;
+    camera.worldToLocal(_tmpV2);
+    fishShowcaseLight.position.set(_tmpV2.x + 0.18, _tmpV2.y + 0.14, _tmpV2.z + 0.48);
+    fishShowcaseLight.intensity = 1.85 * ease;
+
+    // Water droplets dripping off the hoisted/hanging fish body under gravity
+    fishLoop.dripTimer = (fishLoop.dripTimer ?? 0.08) - dt;
+    if (fishLoop.dripTimer <= 0 && fishHangPivot.position.y > 0.15) {
+      const early = (fishLoop.caughtElapsed || 0) < 4.5;
+      fishLoop.dripTimer = early ? (0.07 + Math.random() * 0.09) : (0.32 + Math.random() * 0.38);
+      fishHangPivot.updateMatrixWorld(true);
+      const dropFrac = 0.45 + Math.random() * 0.55;
+      _tmpV2.copy(activeFishMesh.userData.tailLocal).multiplyScalar(dropFrac);
+      _tmpV2.applyMatrix4(activeFishMesh.matrixWorld);
+      spawnFishDrip(
+        _tmpV2.x + (Math.random() - 0.5) * 0.025,
+        _tmpV2.y,
+        _tmpV2.z + (Math.random() - 0.5) * 0.025,
+        (Math.random() - 0.5) * 0.08,
+        -0.18 - Math.random() * 0.14,
+        (Math.random() - 0.5) * 0.08
+      );
+    }
+  }
+
+  syncBobberAndLine(now);
+  renderer.render(scene, camera);
+}
+
+function syncBobberAndLine(now) {
+  if (camState.radioCloseup && (fishLoop.state === 'idle' || fishLoop.state === 'charging')) {
+    bobberGroup.visible = false;
+    fishingLine.visible = false;
+    return;
+  }
+  if (fishLoop.state === 'idle' || fishLoop.state === 'charging') {
+    bobberGroup.visible = true;
+    fishingLine.visible = true;
+    bobberGroup.scale.setScalar(0.62);
+    bobberGroup.position.copy(rodTipWorld);
+    bobberGroup.position.y -= 0.15;
+    bobberGroup.rotation.set(0, 0, Math.sin(now * 1.9) * 0.06);
+    _tmpV2.copy(bobberGroup.position);
+    _tmpV2.y += 0.066;
+  } else if (fishLoop.state === 'caught') {
+    bobberGroup.visible = false;
+    fishingLine.visible = true;
+    if (fishHangPivot) {
+      fishHangPivot.updateMatrixWorld(true);
+      _tmpV2.copy(fishHangPivot.position);
+    } else {
+      _tmpV2.copy(rodTipWorld);
+    }
+  } else {
+    bobberGroup.visible = true;
+    fishingLine.visible = true;
+    bobberGroup.scale.setScalar(1.0);
+    bobberGroup.position.copy(fishLoop.bobberPos);
+    _tmpV2.copy(fishLoop.bobberPos);
+    _tmpV2.y += 0.095;
+  }
+
+  // Natural catenary when waiting; taut near-straight line when reeling, bite, or supporting caught fish
+  const slack = fishLoop.state === 'waiting' ? 0.48
+    : (fishLoop.state === 'casting' ? 0.35
+      : (fishLoop.state === 'caught' ? 0.008
+        : (fishLoop.state === 'reeling' || fishLoop.state === 'bite' ? 0.05 : 0.02)));
+  const minLineY = Math.min(_tmpV2.y, 0.014);
+  for (let i = 0; i < LINE_PTS; i++) {
+    const u = i / (LINE_PTS - 1);
+    const lx = THREE.MathUtils.lerp(rodTipWorld.x, _tmpV2.x, u);
+    let ly = THREE.MathUtils.lerp(rodTipWorld.y, _tmpV2.y, u) - Math.sin(u * Math.PI) * slack;
+    if (fishLoop.state === 'waiting') {
+      ly = Math.max(ly, minLineY);
+    }
+    const lz = THREE.MathUtils.lerp(rodTipWorld.z, _tmpV2.z, u);
+    lineArr[i * 3] = lx;
+    lineArr[i * 3 + 1] = ly;
+    lineArr[i * 3 + 2] = lz;
+  }
+  lineGeo.attributes.position.needsUpdate = true;
+}
+
+/* ==========================================================================
+   19. Hidden Verification Hook (window.__DF)
+   ========================================================================== */
+window.__DF = {
+  state() {
+    return fishLoop.state;
+  },
+  debug() {
+    return {
+      state: fishLoop.state,
+      caughtFish: fishLoop.state === 'caught' && fishLoop.caughtFish ? fishLoop.caughtFish.species.name : null,
+      reelProgress: Number(fishLoop.reelProgress.toFixed(4)),
+      tension: Number(fishLoop.tension.toFixed(4)),
+      castTime: Number(fishLoop.castTime.toFixed(4)),
+      quietWaitSeconds: Number(fishLoop.quietWaitSeconds.toFixed(3)),
+      fps: getAverageFps()
+    };
+  },
+  physics() {
+    const proj = (v) => {
+      const p = v.clone().project(camera);
+      return { x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: Number(p.z.toFixed(3)) };
+    };
+    const r = (n) => Number(n.toFixed(4));
+    let lineMinY = Infinity;
+    for (let i = 0; i < LINE_PTS; i++) {
+      if (lineArr[i * 3 + 1] < lineMinY) lineMinY = lineArr[i * 3 + 1];
+    }
+    let caughtInfo = null;
+    if (fishLoop.state === 'caught' && activeFishMesh && fishHangPivot) {
+      fishHangPivot.updateMatrixWorld(true);
+      const mouthW = activeFishMesh.userData.mouthLocal.clone().applyMatrix4(activeFishMesh.matrixWorld);
+      const tailW = activeFishMesh.userData.tailLocal.clone().applyMatrix4(activeFishMesh.matrixWorld);
+      const box = new THREE.Box3().setFromObject(activeFishMesh);
+      const corners = [
+        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.max.z)
+      ];
+      let minNx = Infinity, maxNx = -Infinity, minNy = Infinity, maxNy = -Infinity;
+      for (const c of corners) {
+        c.project(camera);
+        if (c.x < minNx) minNx = c.x;
+        if (c.x > maxNx) maxNx = c.x;
+        if (c.y < minNy) minNy = c.y;
+        if (c.y > maxNy) maxNy = c.y;
+      }
+      caughtInfo = {
+        species: fishLoop.caughtFish?.species?.id,
+        cardLengthCm: fishLoop.caughtFish?.length,
+        cardWeightG: fishLoop.caughtFish?.weight,
+        scale: r(activeFishMesh.scale.x),
+        modelLengthM: r(activeFishMesh.userData.baseLength * activeFishMesh.scale.x),
+        mouthWorld: { x: r(mouthW.x), y: r(mouthW.y), z: r(mouthW.z) },
+        tailWorld: { x: r(tailW.x), y: r(tailW.y), z: r(tailW.z) },
+        mouthNDC: proj(mouthW),
+        tailNDC: proj(tailW),
+        fishNDCBox: { minX: r(minNx), maxX: r(maxNx), minY: r(minNy), maxY: r(maxNy) },
+        tiltDeg: r(THREE.MathUtils.radToDeg(Math.abs(fishHangPivot.rotation.z))),
+        rodTipAboveMouthM: r(rodTipWorld.y - mouthW.y),
+        lineHorizOffsetM: r(Math.hypot(rodTipWorld.x - mouthW.x, rodTipWorld.z - mouthW.z))
+      };
+    }
+    return {
+      state: fishLoop.state,
+      rodPitch: r(fishLoop.rodPitch),
+      rodYaw: r(fishLoop.rodYaw),
+      rodBendY: r(fishLoop.rodBendY),
+      rodTipWorld: { x: r(rodTipWorld.x), y: r(rodTipWorld.y), z: r(rodTipWorld.z) },
+      rodTipNDC: proj(rodTipWorld),
+      bobberY: r(fishLoop.bobberPos.y),
+      lineMinY: r(lineMinY),
+      reelingFishVisible: reelingFishGroup.visible,
+      caught: caughtInfo,
+      dimensionsM: {
+        bucket: { height: 0.22, topDiameter: 0.224, bottomDiameter: 0.176, worldYBase: 0.72 },
+        radio: { width: 0.30, height: 0.19, depth: 0.115, bevelWidth: 0.32, bevelHeight: 0.21, worldYBase: 0.72 },
+        pierPlankWidth: { main: '0.184-0.188', wing: '0.182-0.186', pitch: '0.205-0.210' },
+        handleRadius: { top: 0.015, bottom: 0.017, length: 0.34 },
+        sleeve: { topRadius: 0.028, bottomRadius: 0.034, length: 0.15 }
+      }
+    };
+  },
+  cast() {
+    if (fishLoop.state === 'caught') returnToIdle();
+    if (fishLoop.state === 'idle' || fishLoop.state === 'charging') {
+      launchCast(0.55);
+    }
+    return fishLoop.state;
+  },
+  forceBite() {
+    enterBite();
+    renderer.render(scene, camera);
+    return fishLoop.state;
+  },
+  setTimeOfDay(t01) {
+    applyTimeOfDay(t01, true);
+    return timeOfDay;
+  },
+  radioOn(opt) {
+    const next = typeof opt === 'boolean' ? opt : true;
+    setRadioOn(next, true);
+    renderer.render(scene, camera);
+    return radioState.on;
+  },
+  radioStation(i) {
+    const res = setRadioStation(i, true);
+    renderer.render(scene, camera);
+    return res;
+  },
+  radioVolume(v) {
+    const res = setRadioVolume(v, true);
+    renderer.render(scene, camera);
+    return res;
+  },
+  collection() {
+    return {
+      silver: { ...collection.silver },
+      nightGlow: { ...collection.nightGlow },
+      total: collection.silver.count + collection.nightGlow.count
+    };
+  },
+  look(yaw, pitch) {
+    exitRadioCloseup();
+    const y = THREE.MathUtils.clamp(Number(yaw) || 0, CAM_BOUNDS.minYaw, CAM_BOUNDS.maxYaw);
+    const p = THREE.MathUtils.clamp(Number(pitch) || 0, CAM_BOUNDS.minPitch, CAM_BOUNDS.maxPitch);
+    camState.yaw = camState.targetYaw = y;
+    camState.pitch = camState.targetPitch = p;
+    camera.position.copy(DEFAULT_CAM_POS);
+    camera.rotation.y = y;
+    camera.rotation.x = p;
+    camera.updateMatrixWorld(true);
+    updateRodGeometry(fishLoop.rodBendY, fishLoop.rodBendX);
+    syncBobberAndLine(performance.now() * 0.001);
+    renderer.render(scene, camera);
+    return { yaw: camState.yaw, pitch: camState.pitch };
+  },
+  lookAtRadio() {
+    camState.radioCloseup = true;
+    rodRoot.visible = false;
+    if (fishLoop.state === 'idle' || fishLoop.state === 'charging') {
+      bobberGroup.visible = false;
+      fishingLine.visible = false;
+    }
+    // Position camera directly in front of the angled vintage radio for a crisp close-up
+    const radioCenter = new THREE.Vector3(radioGroup.position.x, radioGroup.position.y + 0.125, radioGroup.position.z);
+    const rotY = radioGroup.rotation.y;
+    const dist = 0.62;
+    camera.position.set(
+      radioCenter.x + Math.sin(rotY) * dist,
+      radioCenter.y + 0.135,
+      radioCenter.z + Math.cos(rotY) * dist
+    );
+    const dx = radioCenter.x - camera.position.x;
+    const dy = radioCenter.y - camera.position.y;
+    const dz = radioCenter.z - camera.position.z;
+    const yaw = Math.atan2(-dx, -dz);
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    camState.yaw = camState.targetYaw = yaw;
+    camState.pitch = camState.targetPitch = pitch;
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+    camera.updateMatrixWorld(true);
+    renderer.render(scene, camera);
+    return { yaw: camState.yaw, pitch: camState.pitch };
+  }
+};
+
+// Initial render & fade out loading overlay
+updateActionUI();
+camera.rotation.y = camState.yaw;
+camera.rotation.x = camState.pitch;
+camera.updateMatrixWorld(true);
+updateRodGeometry(-0.05, 0);
+syncBobberAndLine(performance.now() * 0.001);
+renderer.render(scene, camera);
+requestAnimationFrame(() => {
+  document.getElementById('loading').classList.add('hidden');
+});
+animate();
+</script>
+</body>
+</html>
